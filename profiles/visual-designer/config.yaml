@@ -1,0 +1,11 @@
+terminal:
+  backend: local
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+plugins:
+  disabled: [hermes-mobile-app-connector]
+platform_toolsets:
+  cli: [kanban, vision, file, terminal, image_gen, no_mcp]
+image_gen:
+  provider: openai-codex

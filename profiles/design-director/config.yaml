@@ -6,4 +6,4 @@ memory:
 plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
-  cli: [kanban, vision, no_mcp]
+  cli: [kanban, vision, file, no_mcp]

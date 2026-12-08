@@ -1,5 +1,5 @@
 name: design-critic
-version: "0.2.1"
+version: "0.3.0"
 hermes_requires: ">=0.23.6"
 description: "Смотрит PNG реальной сборки и принимает независимое решение."
 distribution_owned:

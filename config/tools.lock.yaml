@@ -8,7 +8,14 @@ studio_runtime:
   node: 26.7.0
   npm: 11.19.0
   chromium_headless_shell: {revision: "1255", version: "159.0.8154.6"}
+  ffmpeg: "8.1.2"
   frontend_lockfile: package-lock.json
+image_generation:
+  role: visual-designer
+  tool: image_generate
+  provider: openai-codex
+  plugin_version: "1.0.0"
+  source: https://github.com/NousResearch/hermes-agent/tree/a6d60eda2aa6d0bf59189a79647ca8e35600a141/plugins/image_gen/openai-codex
 skills:
   frontend-design:
     role: design-director
@@ -23,13 +30,19 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: a1ddf338720d48c855cce43ac0a7d8f7d016d75b0bdf8d12519803bc0273f7e1
+      SKILL.md: 47934340ace26d649834b4a6d618b6cb678abbd7d4599d77d92d1975bf91b242
   visual-qa:
     role: design-critic
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 843456d24963311894bec6d533f305667851759abffb4f96a7da38a1de19b47c
+      SKILL.md: 7c5940c4bcdb7c811cf2cd68916cebcb86d18d302067759fedcd211e91a84505
+  asset-production:
+    role: visual-designer
+    activation: kanban-skill
+    source: profiles/visual-designer/skills/asset-production
+    files:
+      SKILL.md: 6b884879cbb96fefbcb9f546af981fac64ef6972a2a116f7314182c09f1b2796
 mcp:
   context7:
     role: frontend-engineer
