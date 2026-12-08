@@ -1,0 +1,15 @@
+name: design-director
+version: "0.2.2"
+hermes_requires: ">=0.23.6"
+description: "Выбирает направление сайта и передаёт бриф через Kanban."
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - skills/frontend-design
+  - integrations/README.md
+  - integrations/mcp/open-design.yaml
+  - integrations/mcp/playwright.yaml
+  - integrations/mcp/package.json
+  - integrations/mcp/package-lock.json
+  - integrations/plugins/advanced-delegation.yaml
+  - integrations/plugins/design-discovery.yaml

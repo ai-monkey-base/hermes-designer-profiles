@@ -1,0 +1,10 @@
+mcp_servers:
+  open-design:
+    enabled: false
+    command: "${STUDIO_OD_NODE}"
+    args: ["${STUDIO_OD_CLI}", mcp, --daemon-url, "${STUDIO_OD_URL}"]
+    trust: untrusted
+    tools:
+      include: [list_projects, get_project, list_files, get_file]
+      prompts: false
+      resources: false

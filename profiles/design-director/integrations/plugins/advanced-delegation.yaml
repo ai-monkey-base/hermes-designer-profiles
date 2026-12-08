@@ -1,0 +1,7 @@
+delegation:
+  backend: profile_routes
+  backends:
+    profile_routes:
+      profiles:
+        - name: design-critic
+          description: Сравнивает короткие варианты концепции без изменения проекта.

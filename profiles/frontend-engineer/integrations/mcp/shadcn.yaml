@@ -1,0 +1,11 @@
+mcp_servers:
+  shadcn:
+    enabled: false
+    command: "${STUDIO_SHADCN}"
+    args: [mcp]
+    cwd: "${STUDIO_PROJECT_ROOT}"
+    trust: untrusted
+    tools:
+      include: [get_project_registries, search_items_in_registries, view_items_in_registries]
+      prompts: false
+      resources: false

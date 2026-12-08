@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru" data-direction="field" data-contact-placement="front">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Слой — независимая архитектурная студия. Проектируем частные дома с вниманием к рельефу, свету и материалу.">
+  <title>Слой — архитектурная студия</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="masthead layout">
+    <div class="wordmark" aria-label="Студия Слой">
+      <svg viewBox="0 0 34 31" fill="none" aria-hidden="true">
+        <path d="M1 22 17 2l16 20M1 29 17 9l16 20" stroke="currentColor" stroke-width="1.6"/>
+      </svg>
+      <span>СЛОЙ</span>
+    </div>
+    <nav aria-label="Основная навигация">
+      <a href="#project">Проект</a>
+      <a href="#contact">Контакт</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero layout" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Независимая архитектурная студия</p>
+        <h1 id="hero-title">Архитектура в ритме места</h1>
+        <p class="intro">Проектируем дома, которые следуют рельефу и впускают свет и ландшафт.</p>
+        <a id="primary-cta" class="button hero-action" href="#contact">
+          Обсудить проект <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+      <figure class="project" id="project">
+        <div class="drawing-label"><span>01 / Избранный проект</span><span>А—А</span></div>
+        <img src="./assets/field-house.jpg" width="1536" height="1024" alt="Низкий светлый дом с утопленным двором среди высокой травы">
+        <div class="section-drawing">
+          <svg viewBox="0 0 600 96" aria-hidden="true">
+            <defs>
+              <pattern id="earth-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+                <path d="M0 0V7" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+              </pattern>
+            </defs>
+            <path d="M0 54 100 48 158 54H240V69H377V54H488L600 69V96H0Z" fill="url(#earth-hatch)"/>
+            <path d="M0 54 100 48 158 54H240V69H377V54H488L600 69" fill="none" stroke="currentColor"/>
+            <path d="M151 54V28H244V54M372 54V28H493V55" fill="none" stroke="currentColor" stroke-width="3"/>
+            <path d="M137 28H251M365 28H505" fill="none" stroke="currentColor" stroke-width="5"/>
+            <path d="M176 30V54M219 30V54M408 30V54M455 30V54" fill="none" stroke="currentColor"/>
+            <path d="M151 21V7M493 21V7M151 12H493" fill="none" stroke="currentColor" stroke-dasharray="3 3"/>
+          </svg>
+        </div>
+        <figcaption class="project-caption">
+          <div>
+            <p class="project-name">Дом на склоне</p>
+            <p class="muted">Концепция частного дома</p>
+          </div>
+          <a href="#project-note" aria-label="Подробнее о доме на склоне">Подробнее <span aria-hidden="true">↓</span></a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="project-note" class="project-note" aria-labelledby="project-title">
+      <div class="layout note-grid">
+        <h2 id="project-title">Дом в разрезе</h2>
+        <p>Линия кровли следует за склоном. Заглублённый двор закрыт от ветра, а светлые стены отражают дневной свет внутрь дома.</p>
+      </div>
+    </section>
+
+    <section id="contact" class="contact layout" aria-labelledby="contact-title">
+      <div class="contact-copy">
+        <h2 id="contact-title" tabindex="-1">Обсудим ваш проект</h2>
+        <p>Оставьте email, чтобы попробовать сценарий заявки. Это демонстрационная форма. Введённые данные остаются в браузере.</p>
+      </div>
+      <form class="contact-form" novalidate>
+        <label for="contact-email">Email</label>
+        <input id="contact-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" aria-describedby="email-error">
+        <p id="email-error" class="form-message form-error" aria-live="polite"></p>
+        <button class="button" type="submit">Обсудить проект <span aria-hidden="true">↗</span></button>
+        <p class="form-message" role="status" id="form-status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="layout footer">
+    <span>Слой</span>
+    <span>Архитектурная студия</span>
+  </footer>
+</body>
+</html>

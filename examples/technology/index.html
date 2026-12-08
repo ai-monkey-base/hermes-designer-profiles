@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f2efe4" />
+    <title>Слой · Устройство фасада</title>
+  </head>
+  <body>
+    <header class="top">
+      <div class="shell top-inner">
+        <a class="brand" href="#intro"><span aria-hidden="true">∧</span> СЛОЙ / ЛАБ</a>
+        <nav aria-label="Разделы"><a href="#study">Слои</a><a href="#bracket">Крепление</a></nav>
+      </div>
+    </header>
+
+    <main class="shell" id="intro">
+      <header class="intro">
+        <div>
+          <p class="eyebrow">Исследование ограждающей оболочки</p>
+          <h1>Фасад в разрезе<span>.</span></h1>
+        </div>
+        <p>Разберите узел по слоям и проследите, как облицовка соединяется с несущей стеной.</p>
+      </header>
+
+      <section id="study" class="study" aria-labelledby="study-title">
+        <figure class="plate">
+          <div class="plate-head"><span>Узел Ф–01</span><strong id="study-title">Разнесённый фасад</strong></div>
+          <div id="viewport" class="viewport">
+            <div id="diagram" class="diagram" data-layer="cladding" role="img" aria-label="Четыре слоя фасада в разнесённой схеме, от тёмной несущей стены до терракотовой облицовки">
+              <span class="slice slice-wall"></span>
+              <span class="slice slice-insulation"></span>
+              <span class="slice slice-rails"></span>
+              <span class="slice slice-cladding"></span>
+            </div>
+          </div>
+          <figcaption class="plate-foot"><span>Снаружи → внутрь</span><span id="scene-state" role="status">Схема</span></figcaption>
+          <div class="scene-bar">
+            <button type="button" class="scene-button" id="scene-toggle" aria-controls="scene-controls" aria-expanded="false" hidden>Открыть 3D</button>
+            <div class="scene-controls" id="scene-controls" hidden>
+              <div class="view-picker" role="group" aria-label="Ракурсы">
+                <button type="button" class="scene-button" data-angle="38" aria-pressed="true"><span class="preset-mark" aria-hidden="true">✓</span>Снаружи</button>
+                <button type="button" class="scene-button" data-angle="218" aria-pressed="false"><span class="preset-mark" aria-hidden="true">✓</span>Изнутри</button>
+              </div>
+              <label class="range" for="scene-angle"><span>Поворот</span><input id="scene-angle" type="range" min="0" max="360" step="1" value="38" /><span id="angle-value" aria-hidden="true">38°</span></label>
+              <button type="button" class="scene-button" id="spread-toggle" aria-pressed="true">Разнести слои</button>
+            </div>
+          </div>
+        </figure>
+
+        <div class="legend">
+          <p class="eyebrow">Материалы узла</p>
+          <h2>Четыре слоя</h2>
+          <div class="layer-list" role="group" aria-label="Слои фасада">
+            <button type="button" class="layer-choice" data-layer="cladding" aria-pressed="true"><i></i><span>Облицовка</span><span aria-hidden="true">01</span></button>
+            <button type="button" class="layer-choice" data-layer="rails" aria-pressed="false"><i></i><span>Подсистема</span><span aria-hidden="true">02</span></button>
+            <button type="button" class="layer-choice" data-layer="insulation" aria-pressed="false"><i></i><span>Утеплитель</span><span aria-hidden="true">03</span></button>
+            <button type="button" class="layer-choice" data-layer="wall" aria-pressed="false"><i></i><span>Несущая стена</span><span aria-hidden="true">04</span></button>
+          </div>
+          <p class="material-note" id="material-note" aria-live="polite">Керамические панели формируют наружную плоскость и закрывают крепления со стороны улицы.</p>
+          <noscript><p>Функции остальных слоёв описаны ниже.</p></noscript>
+        </div>
+      </section>
+
+      <section class="explanation" id="bracket" aria-labelledby="bracket-title">
+        <div><p class="eyebrow">Линия крепления</p><h2 id="bracket-title">Что держит оболочку</h2></div>
+        <div><p>Вертикальные направляющие несут наружные панели. Кронштейны соединяют направляющие со стеной и проходят через слой утеплителя.</p><p>В этом учебном узле выделено взаимное положение деталей. Размеры и конструктивные решения условны.</p></div>
+      </section>
+    </main>
+    <footer class="shell"><span>СЛОЙ / ЛАБ</span><span>Демонстрационная схема</span></footer>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

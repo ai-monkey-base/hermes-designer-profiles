@@ -1,0 +1,11 @@
+mcp_servers:
+  context7:
+    enabled: false
+    url: https://mcp.context7.com/mcp
+    headers:
+      Authorization: "Bearer ${CONTEXT7_API_KEY}"
+    trust: untrusted
+    tools:
+      include: [resolve-library-id, query-docs]
+      prompts: false
+      resources: false

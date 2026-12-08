@@ -1,0 +1,28 @@
+{
+  "name": "hermes-designer-profiles",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "qa": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node qa/run.mjs",
+    "build:b3": "tsc -p examples/dashboard && vite build examples/dashboard --base ./ --outDir ../../.studio/b3/dist",
+    "qa:b3": "tsc -p examples/dashboard && PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node qa/run.mjs --dashboard",
+    "qa:b5": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node qa/run.mjs --fixture technology",
+    "test": "node --test qa/*.test.mjs",
+    "preview": "node qa/preview.mjs",
+    "qa:install": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers playwright install chromium --only-shell"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.65.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

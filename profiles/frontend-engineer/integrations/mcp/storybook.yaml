@@ -1,0 +1,9 @@
+mcp_servers:
+  storybook:
+    enabled: false
+    url: "${STUDIO_STORYBOOK_MCP_URL}"
+    trust: untrusted
+    tools:
+      include: [docs-list, docs-show, stories-preview]
+      prompts: false
+      resources: false

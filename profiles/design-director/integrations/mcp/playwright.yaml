@@ -1,0 +1,10 @@
+mcp_servers:
+  playwright:
+    enabled: false
+    command: "${STUDIO_PLAYWRIGHT_MCP}"
+    args: [--headless, --isolated, --no-webmcp, --executable-path, "${STUDIO_CHROMIUM}"]
+    trust: untrusted
+    tools:
+      include: [browser_navigate, browser_snapshot, browser_take_screenshot, browser_press_key, browser_resize, browser_close]
+      prompts: false
+      resources: false

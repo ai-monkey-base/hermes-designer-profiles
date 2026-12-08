@@ -1,0 +1,7 @@
+{
+  "name": "hermes-studio-mcp-tools",
+  "private": true,
+  "dependencies": {
+    "@playwright/mcp": "0.0.86"
+  }
+}

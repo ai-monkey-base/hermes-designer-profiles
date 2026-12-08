@@ -1,0 +1,92 @@
+hermes:
+  version: 0.23.6
+  commit: a6d60eda2aa6d0bf59189a79647ca8e35600a141
+  license: MIT
+  model_provider: openai-codex
+  model: gpt-6.2-sol
+studio_runtime:
+  node: 26.7.0
+  npm: 11.19.0
+  chromium_headless_shell: {revision: "1255", version: "159.0.8154.6"}
+  frontend_lockfile: package-lock.json
+skills:
+  frontend-design:
+    role: design-director
+    activation: kanban-skill
+    source: https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design
+    license: Apache-2.0
+    files:
+      SKILL.md: d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3
+      LICENSE.txt: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594
+  frontend-design-implementation:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: profiles/frontend-engineer/skills/frontend-design-implementation
+    files:
+      SKILL.md: a1ddf338720d48c855cce43ac0a7d8f7d016d75b0bdf8d12519803bc0273f7e1
+  visual-qa:
+    role: design-critic
+    activation: kanban-skill
+    source: profiles/design-critic/skills/visual-qa
+    files:
+      SKILL.md: 843456d24963311894bec6d533f305667851759abffb4f96a7da38a1de19b47c
+mcp:
+  context7:
+    role: frontend-engineer
+    activation: opt-in
+    transport: https
+    source: https://context7.com/docs/resources/all-clients
+    endpoints: ["https://mcp.context7.com/mcp", "https://mcp.context7.com/mcp/oauth"]
+  open-design:
+    role: design-director
+    activation: opt-in
+    source: https://github.com/nexu-io/open-design
+    version: 0.27.3
+    commit: 2fadcd53cdd628e4e5f771f31a7298c15a288658
+    license: Apache-2.0
+    node: 24.16.0
+    pnpm: 10.33.2
+  playwright:
+    roles: [design-director, frontend-engineer]
+    activation: opt-in
+    source: https://github.com/microsoft/playwright-mcp
+    npm_package: "@playwright/mcp"
+    version: "0.0.86"
+    license: Apache-2.0
+    node: ">=20"
+    lockfile: profiles/design-director/integrations/mcp/package-lock.json
+    integrity: sha512-4SL9OSINmik3+EObCYJIxH8BkhcqqGU6CM8XIgztW015iBVR9WR6Q0xF180Ery+xuEVyyK5r6nC2bOg3zjgCoA==
+  shadcn:
+    role: frontend-engineer
+    activation: conditional
+    source: https://ui.shadcn.com/docs/mcp
+    npm_package: shadcn
+    version: "4.24.1"
+    license: MIT
+    node: ">=20.18.1"
+    integrity: sha512-5IRU24q2tnvgbdSq8ETiubSkOUci+HmcnRSWrOa1e1pXeiFdSbYbHNMF6/6/lgJeX6EK5matRuWUSv2LwqIFcA==
+  storybook:
+    role: frontend-engineer
+    activation: conditional
+    source: https://storybook.js.org/docs/ai/reference/mcp-server
+    npm_package: "@storybook/addon-mcp"
+    version: "11.0.3"
+    license: MIT
+    peer_storybook: "^11.0.3"
+    peer_addon_vitest: "^11.0.3"
+    integrity: sha512-Kz0RkDDn4mkekoYn8ft8ufcJFxO2dCzIcObalEOxvbrz4gclTs2r3yxmZQK2NEfDuUhpu+04diFeR3K1z8hSQQ==
+plugins:
+  design-discovery:
+    role: design-director
+    activation: opt-in
+    source: https://github.com/adip1303/hermes-design-discovery
+    version: 0.1.1
+    commit: 374d83b7d69d96d0bbdc04d71265ef39bb25bad3
+    license: MIT
+  advanced-delegation:
+    role: design-director
+    activation: opt-in
+    source: https://github.com/NousResearch/hermes-official-plugins/tree/610da681bc9d1ce86b7ce600ace33d3e614d09c9/advanced-delegation
+    version: 1.2.0
+    commit: 610da681bc9d1ce86b7ce600ace33d3e614d09c9
+    license: MIT
