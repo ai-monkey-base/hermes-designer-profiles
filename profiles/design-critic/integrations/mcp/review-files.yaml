@@ -1,0 +1,17 @@
+mcp_servers:
+  review-files:
+    enabled: false
+    command: "${STUDIO_REVIEW_FILES_MCP}"
+    args:
+      - --read-only
+      - --confine-roots
+      - "${STUDIO_REVIEW_SOURCES}"
+      - "${STUDIO_REVIEW_SKILLS}/hallmark-audit"
+      - "${STUDIO_REVIEW_SKILLS}/impeccable-critique"
+      - "${STUDIO_REVIEW_SKILLS}/review-animations"
+      - "${STUDIO_REVIEW_SKILLS}/web-design-guidelines"
+    trust: untrusted
+    tools:
+      include: [read_text_file, read_multiple_files, read_media_file, list_directory, search_files]
+      prompts: false
+      resources: false

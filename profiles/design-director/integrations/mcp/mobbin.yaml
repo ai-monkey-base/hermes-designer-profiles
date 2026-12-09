@@ -1,0 +1,10 @@
+mcp_servers:
+  mobbin:
+    enabled: false
+    url: https://api.mobbin.com/mcp
+    auth: oauth
+    trust: untrusted
+    tools:
+      include: [search_screens, search_flows, search_sections]
+      prompts: false
+      resources: false

@@ -1,21 +1,35 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { buildFiles } from '../../qa/preview.mjs';
 
-export async function measureTechnology(directory) {
-  const files = (await buildFiles(directory)).filter(path => path.endsWith('.js'));
-  let initial = 0;
+export function measureInlineScripts(page, html) {
+  return page.evaluate(source => {
+    const parsed = new DOMParser().parseFromString(source, 'text/html');
+    const encoder = new TextEncoder();
+    let bytes = 0;
+    for (const script of parsed.querySelectorAll('script:not([src])')) {
+      const type = script.type.toLowerCase().split(';')[0].trim();
+      const javascript = /^(?:application|text)\/(?:x-)?(?:java|ecma)script(?:1\.[0-5])?$/;
+      if (!type || type === 'module' || javascript.test(type) || /^(text\/jscript|text\/livescript)$/.test(type)) {
+        bytes += encoder.encode(script.textContent).length;
+      }
+    }
+    return bytes;
+  }, html);
+}
+
+export function measureTechnology(snapshot, initialScripts, inlineBytes = 0) {
+  for (const file of initialScripts) {
+    assert.ok(snapshot.has(file), `Initial script missing from the frozen build: ${file}`);
+  }
+  let initial = inlineBytes;
   let lazy = 0;
-  for (const file of files) {
-    const bytes = await readFile(join(directory, file));
-    if (/\/index-[^/]+\.js$/.test(file)) initial += bytes.length;
-    else lazy += gzipSync(bytes).length;
+  for (const [file, bytes] of snapshot) {
+    if (initialScripts.has(file)) initial += bytes.length;
+    else if (/\.[cm]?js$/.test(file)) lazy += gzipSync(bytes).length;
   }
   assert.ok(initial > 0 && initial <= 30 * 1024, `Initial JS is ${initial} bytes`);
   assert.ok(lazy <= 230 * 1024, `Deferred JS is ${lazy} gzip bytes`);
-  return { initial_js_bytes: initial, deferred_js_gzip_bytes: lazy };
+  return { initial_js_bytes: initial, inline_js_bytes: inlineBytes, deferred_js_gzip_bytes: lazy };
 }
 
 const sceneResources = () => performance.getEntriesByType('resource').filter(entry => /\/scene-[^/]+\.js$/.test(entry.name)).length;
@@ -40,11 +54,13 @@ async function checkPanelBounds(page) {
   assert.ok(markersAndLabelsFit, 'All four markers and full labels must fit in the legend');
 }
 
-export async function checkTechnology(page, capture, { name, staticView, audit }) {
+export async function checkTechnology(page, capture, { name, staticView, audit, finishStartup }) {
   const layers = page.getByRole('group', { name: 'Слои фасада' });
-  assert.equal(await layers.getByRole('button').count(), 4);
   const cladding = layers.getByRole('button', { name: 'Облицовка' });
+  await cladding.waitFor();
+  assert.equal(await layers.getByRole('button').count(), 4);
   await cladding.focus();
+  await finishStartup?.();
   await page.keyboard.press('Tab');
   const rails = layers.getByRole('button', { name: 'Подсистема' });
   assert.ok(await rails.evaluate(node => node === document.activeElement), 'Keyboard can reach each layer');
@@ -106,7 +122,7 @@ export async function checkTechnology(page, capture, { name, staticView, audit }
 
   await canvas.waitFor();
   await checkPanelBounds(page);
-  await audit();
+  await audit('scene_open');
   assert.equal(await page.evaluate(sceneResources), 1);
   assert.equal(await diagram.isVisible(), false);
   assert.equal(await page.locator('#scene-toggle').getAttribute('aria-expanded'), 'true');

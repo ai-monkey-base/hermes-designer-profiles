@@ -7,6 +7,7 @@ const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
@@ -24,9 +25,14 @@ export async function buildFiles(directory, root = directory) {
   return files.sort();
 }
 
-export async function startPreview(directory, port = 0) {
+export async function readBuild(directory) {
+  const files = await buildFiles(directory);
+  return new Map(await Promise.all(files.map(async file => [file, await readFile(join(directory, file))])));
+}
+
+export async function startPreview(directory, port = 0, snapshot) {
   const root = resolve(directory);
-  const files = new Set(await buildFiles(root));
+  const files = snapshot ?? new Set(await buildFiles(root));
   if (!files.has('index.html')) throw new Error(`Build has no index.html: ${root}`);
   const server = createServer(async (req, res) => {
     try {
@@ -36,7 +42,7 @@ export async function startPreview(directory, port = 0) {
         res.writeHead(404).end('Not found');
         return;
       }
-      const body = await readFile(join(root, file));
+      const body = snapshot ? snapshot.get(file) : await readFile(join(root, file));
       res.writeHead(200, {
         'Content-Type': mimeTypes[extname(file)] ?? 'application/octet-stream',
         'Cache-Control': 'no-store',

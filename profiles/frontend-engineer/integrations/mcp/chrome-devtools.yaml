@@ -1,0 +1,12 @@
+mcp_servers:
+  chrome-devtools:
+    enabled: false
+    command: "${STUDIO_CHROME_DEVTOOLS_MCP}"
+    args: [--headless, --isolated, --executablePath, "${STUDIO_CHROME}", --no-usage-statistics, --no-performance-crux, --no-source-maps, --no-javascript-evaluation]
+    env:
+      CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1"
+    trust: untrusted
+    tools:
+      include: [list_pages, navigate_page, take_snapshot, take_screenshot, list_network_requests, get_network_request, performance_start_trace, performance_stop_trace]
+      prompts: false
+      resources: false

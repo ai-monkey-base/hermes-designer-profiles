@@ -1,0 +1,2 @@
+# Preserve the upstream checksum of Impeccable's Windows launcher.
+profiles/frontend-engineer/skills/impeccable/scripts/impeccable.cmd -text

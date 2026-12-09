@@ -1,0 +1,13 @@
+mcp_servers:
+  blender:
+    enabled: false
+    command: "${STUDIO_BLENDER_MCP}"
+    args: [--transport, stdio]
+    env:
+      BLENDER_MCP_HOST: "127.0.0.1"
+      BLENDER_MCP_PORT: "${STUDIO_BLENDER_PORT}"
+    trust: untrusted
+    tools:
+      include: [get_objects_summary]
+      prompts: false
+      resources: false

@@ -1,8 +1,12 @@
 name: visual-designer
-version: "0.1.1"
+version: "0.2.3"
 hermes_requires: ">=0.23.6"
 description: "Выпускает версионные пакеты иллюстраций по утверждённому направлению."
 distribution_owned:
   - SOUL.md
   - config.yaml
   - skills/asset-production
+  - integrations/mcp/blender.yaml
+  - integrations/mcp/blender.requirements.txt
+  - skills/hairline-create
+  - skills/hairline-adopt

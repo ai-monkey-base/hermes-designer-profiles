@@ -8,7 +8,7 @@
 |---|---|
 | [design-director](profiles/design-director/) | Навык арт-дирекции, OpenDesign и Playwright MCP, параметры Design Discovery и Advanced Delegation |
 | [frontend-engineer](profiles/frontend-engineer/) | Навык реализации, Context7, shadcn и Storybook MCP, ссылка на общий Playwright |
-| [design-critic](profiles/design-critic/) | Навык визуального ревью и настройки встроенных Kanban и Vision |
+| [design-critic](profiles/design-critic/) | Навык визуального ревью, Kanban и ограниченный MCP для доказательств |
 | [examples/landing](examples/landing/) | Лендинг B1 и его браузерный сценарий |
 | [examples/dashboard](examples/dashboard/) | Дашборд B3 на React, TypeScript и Vite и его браузерный сценарий |
 | [examples/technology](examples/technology/) | Пространственная сцена B5 на Three.js, вариант без WebGL и браузерный сценарий |
@@ -44,7 +44,7 @@ export HERMES_HOME="$PWD/.studio/hermes"
 
 Для студии используйте подписку ChatGPT через `openai-codex`. Команда `hermes auth add openai-codex --type oauth --browser` открывает вход для студийного home. Проверьте авторизацию через `hermes auth status openai-codex`. Профили используют учётные данные этого home. [Авторизация Codex в Hermes](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/skills/bundled/autonomous-ai-agents/autonomous-ai-agents-codex.md#L47-L59)
 
-Задайте маршрут в локальном `config.yaml` студии и её профилей. Параметры `auxiliary.vision` нужны критику для просмотра PNG через ту же подписку.
+Задайте маршрут в локальном `config.yaml` студии и её профилей. Параметры `auxiliary.vision` относятся к ролям, которые используют встроенный анализ изображений. [Критик читает PNG через review-files](#чистая-установка-review-files).
 
 ```yaml
 model:
@@ -62,7 +62,7 @@ hermes profile info design-critic
 hermes kanban boards create studio-p0
 ```
 
-Запустите `hermes gateway run` с тем же `HERMES_HOME` в отдельном терминале. Создайте одну пробную карточку с исполнителем `design-critic` и явным `--workspace "dir:$PWD"`. Передайте абсолютный путь к PNG и вопрос о детали, которая видна на изображении. `hermes kanban --board studio-p0 show <id> --json` показывает результат и событие `owner_admitted` с ID сессии.
+Подключите [review-files для критика](#чистая-установка-review-files). Запустите шлюз с тем же Home и создайте пробную карточку `design-critic` с `--workspace "dir:$PWD"`. Передайте опубликованный путь к PNG из общего каталога ревью и вопрос о видимой детали. `hermes kanban --board studio-p0 show <id> --json` показывает результат и событие `owner_admitted`.
 
 После пробы установите директора и инженера через `hermes profile install ./profiles/<имя> --yes`. Проверьте записанный `Source` через `profile info` и задайте тот же маршрут Codex в настройках профилей.
 
@@ -74,7 +74,7 @@ hermes kanban boards create studio-p0
 - **Autonomous.** Директор сам выбирает направление и передаёт бриф инженеру. Для проверки возврата попросите инженера временно добавить мобильный отступ перед `.hero-action` и выпустить сборку с обычным QA. Например, `margin-top: 43rem` при ширине до 700 px выводит CTA за пределы первого мобильного кадра и сохраняет её работу. Критик должен заметить дефект по кадру, вернуть `REQUEST_CHANGES` и назначить следующий круг через Kanban.
 - **Итог.** В карточке критика остаются ID инженерной карточки и хеш просмотренной сборки. `READY_FOR_REVIEW` требует успешного отчёта QA, независимого `PASS` и отсутствия открытого major. Пересборка получает собственный каталог и ревью.
 
-При потере ответа о создании карточки сначала искать её по ключу в body через `hermes kanban --board studio-p0 list --archived --json`. Повтор одной последовательной выдачи использует тот же `idempotency_key`. [План приёмки P0](docs/EXECUTION_PLAN.md)
+При неизвестном результате выдачи [сверьте точное поле `idempotency_key`](docs/P4_ACCEPTANCE.md#сверка-ключа-на-доске) по всей доске, включая архив. Hermes может сокращать его копию в теле карточки. Продолжайте с ID единственного подходящего совпадения вне архива, включая `done`, после проверки полного набора родителей.
 
 ## Дашборд B3
 
@@ -133,6 +133,7 @@ npm ci
 npm run qa:install
 npm run qa:b5 -- --label b5-3d
 npm run qa:b5 -- --static-view --label b5-no-webgl
+PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node --test examples/technology/qa-budget.test.mjs
 ```
 
 Обе проверки сохраняют отчёты и кадры в `.studio/builds/`. Вторая блокирует создание WebGL-контекста в проверочном браузере. Для просмотра откройте `npm run preview -- <build_path>`, подставив путь из отчёта. [Критерии P2](docs/EXECUTION_PLAN.md#p2-пространственная-сцена-b5)
@@ -145,7 +146,7 @@ npm run qa:b5 -- --static-view --label b5-no-webgl
 
 ### Подключения по запросу
 
-Hermes поставляет фрагменты вместе с соответствующей ролью. Откройте `hermes -p ROLE config edit` и примените выбранный фрагмент к `mcp_servers`. Для активной записи поставьте `enabled: true`. На требуемой поверхности замените `no_mcp` явным `mcp-<name>`, сохранив штатные инструменты. Критик использует `no_mcp` и встроенный Vision. Соединение проверяется через `hermes -p ROLE mcp test SERVER`, затем выполните полезный вызов из выбранного профиля. [Фрагменты директора](profiles/design-director/integrations/README.md) · [Фрагменты инженера](profiles/frontend-engineer/integrations/README.md)
+Hermes поставляет фрагменты вместе с соответствующей ролью. Откройте `hermes -p ROLE config edit` и примените выбранный фрагмент к `mcp_servers`. Для активной записи поставьте `enabled: true`. На требуемой поверхности замените `no_mcp` явным `mcp-<name>`. Для критика используйте [настройку review-files](#чистая-установка-review-files). Соединение проверяется через `hermes -p ROLE mcp test SERVER`. [Фрагменты директора](profiles/design-director/integrations/README.md) · [Фрагменты инженера](profiles/frontend-engineer/integrations/README.md)
 
 - **Context7** подключается инженеру для справки по публичным библиотекам. Для разовой проверки можно убрать `headers`: в пробе P3 публичный `/mcp` вернул документацию React без ключа. Для авторизованного ключа используйте локальный `CONTEXT7_API_KEY`. Для OAuth замените URL на `https://mcp.context7.com/mcp/oauth`, уберите `headers` и добавьте `auth: oauth`, затем выполните `hermes -p frontend-engineer mcp login context7`. [Настройка Context7](https://context7.com/docs/resources/all-clients)
 - **OpenDesign** подключается директору для чтения. Задайте локальные `STUDIO_OD_NODE`, `STUDIO_OD_CLI` и `STUDIO_OD_URL` из фактического запуска. [Подготовка демона и проба](#opendesign)
@@ -179,3 +180,86 @@ hermes -p visual-designer skills list --enabled-only
 ```
 
 Директор передаёт `asset-production` в назначенной карточке. Визуальный дизайнер сохраняет исходник, файлы для сайта, PNG для ревью и `ASSETS.md` в `assets/incoming/<ID карточки>/`. Для проверки генерации сопоставьте провайдера из результата `image_generate`, размеры файла и путь в результате той же карточки. [План P4](docs/P4_EXECUTION_PLAN.md#этапы-реализации-и-приёмки)
+
+Визуальный дизайнер фиксирует пути, SHA-256 и ID сцен в [квитанции пакета](profiles/visual-designer/skills/asset-production/SKILL.md) и публикует доказательства через `npm run qa -- --publish-package <receipt.json>`. Повтор с неизменённой квитанцией возвращает тот же снимок. Для пакета прежнего формата дизайнер переиздаёт утверждённые файлы в новой карточке. Инженер B1 передаёт `metadata.asset_receipt` без изменений через `npm run qa -- --asset-manifest <receipt.json>`. Основная сцена `house-on-slope` проверяется внутри `.hero .project`. При разных файлах по размерам квитанция указывает `viewport`. [Регрессии B1](examples/landing/qa-series.test.mjs)
+
+## Расширение P5
+
+Поставка P5 добавляет закреплённые Skills для концепций, интерактивной графики, React, движения и независимого ревью. Выбирайте профильный Skill в поле `skills` назначенной карточки. [План и проверки P5](docs/P5_EXECUTION_PLAN.md)
+
+Пакеты MCP для инженера и критика устанавливаются из манифестов их ролей в локальный `.studio/tools`. Chromium и Playwright MCP берутся из прежней поставки.
+
+```sh
+mkdir -p .studio/tools/engineer-mcp .studio/tools/critic-mcp
+cp profiles/frontend-engineer/integrations/mcp/package*.json .studio/tools/engineer-mcp/
+cp profiles/design-critic/integrations/mcp/package*.json .studio/tools/critic-mcp/
+npm ci --prefix .studio/tools/engineer-mcp --ignore-scripts
+npm ci --prefix .studio/tools/critic-mcp --ignore-scripts
+```
+
+Для активных маршрутов подключите [Playwright](profiles/design-director/integrations/mcp/playwright.yaml) и [Context7](profiles/frontend-engineer/integrations/mcp/context7.yaml). Для публичного Context7 используйте endpoint без `headers`. У директора Explore работает через `search` и `search_sites` после подключения 21st. Для инженерного 21st Build используйте `.studio/tools/engineer-mcp/node_modules/.bin/21st` версии 1.18.1 из этого же lockfile.
+
+### Чистая установка review-files
+
+После установки дистрибутива `design-critic` и зависимостей MCP выполните из корня checkout. Команды подставляют в [фрагмент review-files](profiles/design-critic/integrations/mcp/review-files.yaml) абсолютные пути и включают его только на CLI критика.
+
+```sh
+export HERMES_HOME="${HERMES_HOME:-$PWD/.studio/hermes}"
+export STUDIO_REVIEW_FILES_MCP="$PWD/.studio/tools/critic-mcp/node_modules/.bin/mcp-server-filesystem"
+export STUDIO_REVIEW_SOURCES="$PWD/.studio/p5/review-sources"
+export STUDIO_REVIEW_SKILLS="$HERMES_HOME/profiles/design-critic/skills"
+mkdir -p "$STUDIO_REVIEW_SOURCES"
+studio_review_config="$(ruby -ryaml -rjson -e '
+  config = YAML.safe_load(File.read(ARGV.fetch(0))).fetch("mcp_servers").fetch("review-files")
+  expand = ->(value) { value.gsub(/\$\{([A-Z_]+)\}/) { ENV.fetch(Regexp.last_match(1)) } }
+  config["enabled"] = true
+  config["command"] = expand.call(config.fetch("command"))
+  config["args"] = config.fetch("args").map(&expand)
+  puts JSON.generate(config)
+' profiles/design-critic/integrations/mcp/review-files.yaml)" &&
+hermes -p design-critic config set mcp_servers.review-files "$studio_review_config"
+hermes -p design-critic config set platform_toolsets.cli '["kanban","mcp-review-files"]'
+hermes -p design-critic config set agent.image_input_mode native
+hermes -p design-critic config set agent.disabled_toolsets '["vision","video","terminal","file","browser","code_execution","computer_use"]'
+hermes -p design-critic mcp test review-files &&
+printf '%s\n' "$STUDIO_REVIEW_SOURCES" > "$HERMES_HOME/studio-review-sources.path"
+```
+
+Фрагмент разрешает чтение в каталоге снимков и четырёх каталогах Skills. Успешный QA публикует `review.json`, полный `qa.json` и PNG в одном снимке. Передайте критику `metadata.review_snapshot`. Он читает отчёт через `read_text_file`, а опубликованные PNG через `read_media_file` с нативным зрением Codex. Для аудита добавьте исходники.
+
+```sh
+npm run qa -- --review-source index.html --review-source style.css
+npm run qa:b3 -- --review-source src/style.css
+```
+
+В Hermes QA берёт общий корень из `studio-review-sources.path`. Для автономной пробы без Home можно задать `--review-sources-root`. Символические ссылки во входном снимке отклоняются до сборки. B5 учитывает встроенный JavaScript и скрипты, которые Chromium запросил до первого ввода. B1 проверяет восстановление формы, переполнение, axe и reduced motion в состояниях ошибки и подтверждения. B3 публикует наблюдения сценария и кадр первого экрана на 320 px.
+
+### Откат P5
+
+Перед установкой создайте архив текущих профилей с остановленным шлюзом. Подготовьте следующий Git Source отдельно от прежних Source. Скрипт запишет физический Home, прежние Source и управляемые пути двух поставок.
+
+```sh
+export HERMES_HOME="$PWD/.studio/hermes"
+export STUDIO_HERMES="$PWD/.studio/bin/hermes"
+studio_p5_source='<абсолютный путь к закреплённому Git Source>'
+studio_rollback="$PWD/.studio/p5/rollback-revision"
+ruby scripts/rollback-p5.rb --prepare "$studio_rollback" "$studio_p5_source"
+```
+
+Для отката запустите `ruby scripts/rollback-p5.rb "$studio_rollback"` с тем же Home и остановленным шлюзом. Скрипт сверяет привязку до запуска Hermes. Архивы прежнего формата без записи Home отклоняются. После проверки снимка скрипт сохраняет незавершённый перенос в `retired-*/pending.json` и по завершении переименовывает его в `completed.json`.
+
+**Возобновление после прерывания.** Повторите ту же команду с тем же архивом и Home. Скрипт проверит уже перенесённые пути и продолжит с оставшихся. Если запланированный файл изменился, скрипт остановится и укажет путь.
+
+**Восстановление после ручного понижения или отката без журнала.** Передайте проверенный Git Source P5, чтобы подтвердить байты оставшихся путей. При наличии таких путей без Git Source скрипт завершится с ошибкой.
+
+```sh
+ruby scripts/rollback-p5.rb "$studio_rollback" "$studio_p5_source"
+```
+
+Для более поздней поставки передайте её Git Source вторым аргументом и полный проверенный SHA третьим. Скрипт берёт содержимое из указанного коммита. Он сохраняет пути, которые отличаются от эталона, и пользовательские Skills, появившиеся после предыдущего переноса в рамках того же цикла.
+
+### Проверка Hairline Adopt
+
+Выполните `npm ci`, `npm run qa:install` и `npm run qa:hairline` из корня checkout. Сценарий читает [синтетический SVG](examples/hairline/studio-mark.svg), собирает из его двух фигур автономный HTML и проверяет его без сети. При запуске из других каталогов укажите `HAIRLINE_LOOK_CACHE` на checkout студии и `PLAYWRIGHT_BROWSERS_PATH` на его абсолютный путь к `.studio/browsers`.
+
+У shadcn используйте локальный CLI из `.studio/tools/engineer-mcp/node_modules/.bin`. Для Impeccable укажите `IMPECCABLE_BIN` на проверенный бинарник с контрольной суммой из `config/tools.lock.yaml`. Для Blender используйте отдельный экземпляр с тестовой сценой и портом loopback.

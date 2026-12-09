@@ -1,5 +1,5 @@
 name: design-director
-version: "0.3.0"
+version: "0.4.6"
 hermes_requires: ">=0.23.6"
 description: "Выбирает направление сайта и передаёт бриф через Kanban."
 distribution_owned:
@@ -13,3 +13,11 @@ distribution_owned:
   - integrations/mcp/package-lock.json
   - integrations/plugins/advanced-delegation.yaml
   - integrations/plugins/design-discovery.yaml
+  - integrations/mcp/21st.yaml
+  - integrations/mcp/details.yaml
+  - integrations/mcp/mobbin.yaml
+  - skills/hallmark-hermes
+  - skills/design-taste-frontend-v1
+  - skills/ui-ux-pro-max
+  - skills/21st-ui-reference
+  - skills/21st-ui-explore

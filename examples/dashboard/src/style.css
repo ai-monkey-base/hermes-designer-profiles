@@ -147,3 +147,21 @@ dialog p { line-height: 1.5; }
   thead th:last-child { width: 30%; }
   th, td { padding-inline: 10px; }
 }
+
+@media (max-width: 360px) {
+  main { padding-block-start: 18px; }
+  .heading { margin-bottom: 14px; }
+  .period-note { margin-top: 8px; padding-block: 4px; }
+  .metric p { margin-block: 8px 6px; font-size: 1.55rem; }
+  .distribution ul { margin-top: 8px; row-gap: 5px; }
+  .registry { margin-top: 16px; }
+  .registry-heading { margin-bottom: 10px; }
+  .filters {
+    margin-top: 8px;
+    gap: 6px;
+    /* Keep enough room for the longest option and the native arrow. */
+    grid-template-columns: minmax(max-content, .8fr) minmax(max-content, 1.3fr) auto;
+  }
+  .filters select { width: auto; padding-inline: 2px 0; }
+  .filters .reset { padding-inline: 3px; }
+}

@@ -1,0 +1,11 @@
+mcp_servers:
+  21st:
+    enabled: false
+    url: https://21st.dev/api/mcp
+    headers:
+      x-api-key: "${STUDIO_21ST_API_KEY}"
+    trust: untrusted
+    tools:
+      include: [search, search_sites, get_component]
+      prompts: false
+      resources: false

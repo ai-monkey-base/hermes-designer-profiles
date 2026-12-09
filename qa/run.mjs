@@ -7,9 +7,12 @@ import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 import { checkDashboard } from '../examples/dashboard/qa.mjs';
-import { checkLanding } from '../examples/landing/qa.mjs';
-import { checkTechnology, measureTechnology } from '../examples/technology/qa.mjs';
-import { buildFiles, startPreview } from './preview.mjs';
+import { checkLanding, inspectLandingImages } from '../examples/landing/qa.mjs';
+import { checkTechnology, measureInlineScripts, measureTechnology } from '../examples/technology/qa.mjs';
+import { readBuild, startPreview } from './preview.mjs';
+import { measureMotion } from './reduced-motion.mjs';
+import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage,
+  readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const viewports = [
@@ -24,80 +27,186 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export async function buildDigest(directory) {
-  const files = await buildFiles(directory);
-  const entries = await Promise.all(files.map(async file => [
-    file,
-    sha256(await readFile(join(directory, file))),
-  ]));
+function snapshotDigest(snapshot) {
+  const entries = Array.from(snapshot, ([file, bytes]) => [file, sha256(bytes)]);
   return sha256(JSON.stringify(entries));
 }
 
+export async function buildDigest(directory) {
+  return snapshotDigest(await readBuild(directory));
+}
+
 const scenarios = {
-  landing: { primary: '#primary-cta', journey: checkLanding },
+  landing: { primary: '#primary-cta', journey: checkLanding, inspectImages: inspectLandingImages, projectScene: 'house-on-slope' },
   dashboard: { fixture: 'dashboard', primary: '.project', journey: checkDashboard },
   technology: { fixture: 'technology', primary: '.layer-choice', journey: checkTechnology, measure: measureTechnology },
 };
 
-async function inspectViewport(browser, result, name, width, height, outputDirectory, scenario, staticView) {
-  const context = await browser.newContext({
-    viewport: { width, height },
-    reducedMotion: 'reduce',
-    serviceWorkers: 'block',
+async function loadPage(page, url) {
+  const response = await page.goto(url);
+  assert.equal(response?.status(), 200);
+  await page.locator('h1').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function checkLandingAssets(page, result, check, capture, { inspectImages, projectScene }) {
+  const imageResponses = new Map();
+  page.on('response', response => {
+    if (response.request().resourceType() === 'image') {
+      imageResponses.set(response.url(), response);
+    }
   });
-  if (staticView) {
-    await context.addInitScript(() => {
-      const getContext = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-        return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
-      };
-    });
+  await loadPage(page, result.preview_url);
+  const expected = result.required_assets
+    .filter(asset => !asset.viewport || asset.viewport === check.viewport)
+    .map(({ viewport, ...asset }) => asset);
+  const captureAll = expected.length > 0;
+  const captureImage = check.viewport !== 'narrow' || captureAll ? capture : undefined;
+  check.images = await inspectImages(page, captureImage, captureAll);
+  for (const image of check.images) {
+    const response = imageResponses.get(image.source);
+    if (response) image.http_status = response.status();
+    if (image.loaded && response?.ok() && captureAll) image.sha256 = sha256(await response.body());
   }
+  const matched = [];
+  const unmatched = [];
+  for (const asset of expected) {
+    const candidates = check.images.filter(image => image.screenshot && (!asset.scene || image.scene === asset.scene));
+    const image = asset.scene
+      ? candidates.length === 1 && candidates[0]
+      : candidates.find(image => image.sha256 === asset.sha256);
+    if (image && image.sha256 === asset.sha256 && (asset.scene !== projectScene || image.isProjectImage)) {
+      matched.push({ ...asset, source: image.source, alt: image.alt, screenshot: image.screenshot });
+    } else {
+      unmatched.push(asset.path);
+    }
+  }
+  check.asset_coverage = { expected, matched };
+  const missing = check.images.find(image => !image.loaded);
+  assert.ok(!missing, `Landing image must load: ${missing?.source}`);
+  assert.ok(check.images.some(image => image.isProjectImage && image.rendered), 'Project image must be visible');
+  assert.deepEqual(unmatched, [], 'Required package files were not rendered');
+}
+
+async function inspectViewport(browser, result, name, width, height, outputDirectory, scenario, staticView, startup) {
   const unexpected = [];
-  await context.route('**/*', route => {
-    if (new URL(route.request().url()).origin === result.preview_url) return route.continue();
-    unexpected.push(route.request().url());
-    return route.abort();
-  });
-  const page = await context.newPage();
-  const capture = async key => {
-    const screenshot = join(outputDirectory, `${key}.png`);
-    await page.screenshot({ path: screenshot, animations: 'disabled' });
-    result.screenshots[key] = screenshot;
-  };
+  const formRequests = [];
   const pageErrors = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
+  const contexts = [];
+  const openPage = async () => {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+    });
+    contexts.push(context);
+    if (staticView) {
+      await context.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
+        };
+      });
+    }
+    await context.route('**/*', route => {
+      const request = route.request();
+      if (new URL(request.url()).origin !== result.preview_url) {
+        unexpected.push(request.url());
+        return route.abort();
+      }
+      if (scenario.inspectImages && !['GET', 'HEAD'].includes(request.method())) {
+        formRequests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const page = await context.newPage();
+    page.on('pageerror', error => pageErrors.push(error.message));
+    return page;
+  };
+  const capturePage = async (page, key, frame) => {
+    const screenshot = join(outputDirectory, `${key}.png`);
+    if (frame) await writeFile(screenshot, frame);
+    else await page.screenshot({ path: screenshot, animations: 'disabled' });
+    result.screenshots[key] = screenshot;
+    return screenshot;
+  };
   const check = { viewport: name, width, height, status: 'FAIL' };
 
   try {
-    const response = await page.goto(result.preview_url);
-    assert.equal(response?.status(), 200);
-    await page.locator('h1').waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    if (!scenario.fixture) {
-      const imageReady = await page.locator('.project img').evaluate(image => image.complete && image.naturalWidth > 0);
-      assert.ok(imageReady, 'Project image must load');
-    }
-    if (name !== 'narrow' && scenario.fixture !== 'technology') await capture(name);
-    const layout = await page.evaluate(selector => ({
-      pageWidth: document.documentElement.scrollWidth,
-      viewport: window.innerWidth,
-      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
-      transition: getComputedStyle(document.querySelector(selector)).transitionDuration,
-    }), scenario.primary);
-    assert.ok(layout.pageWidth <= layout.viewport, 'Page must not overflow horizontally');
-    assert.equal(layout.reduced, true, 'Browser must use reduced-motion preference');
-    assert.equal(layout.transition, '0s', 'Reduced motion must suppress UI transitions');
+    const page = await openPage();
+    const capture = key => capturePage(page, key);
+    const recordScript = request => {
+      const url = new URL(request.url());
+      if (request.resourceType() === 'script' && url.origin === result.preview_url) {
+        startup.files.add(decodeURIComponent(url.pathname.slice(1)));
+      }
+    };
+    if (startup) page.on('request', recordScript);
+    await loadPage(page, result.preview_url);
+    const measureLayout = () => page.evaluate(() => {
+      const pageWidth = document.documentElement.scrollWidth;
+      const viewport = window.innerWidth;
+      return { pageWidth, viewport, horizontal_overflow: pageWidth > viewport,
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    });
+    check.layout = await measureLayout();
+    assert.ok(!check.layout.horizontal_overflow, 'Page must not overflow horizontally');
+    assert.equal(check.layout.reduced, true, 'Browser must use reduced-motion preference');
+    const primary = page.locator(scenario.primary).first();
+    const motion = await measureMotion(primary);
+    assert.equal(motion.active_animations, 0, 'Reduced motion must suppress movement on the primary control');
+    check.reduced_motion = {
+      browser_verified: true,
+      selector: scenario.primary,
+      preference: 'reduce',
+      ...motion,
+    };
+    if (scenario.fixture !== 'technology') await capture(name);
     check.axe = [];
-    const audit = async () => {
-      const { violations } = await new AxeBuilder({ page }).withTags(axeTags).analyze();
-      check.axe.push(...violations.map(({ id, impact, nodes }) => ({ id, impact, targets: nodes.map(node => node.target) })));
-      assert.deepEqual(check.axe, [], 'Accessibility violations');
+    check.axe_runs = [];
+    const audit = async (state = 'initial') => {
+      const layout = state === 'initial' ? check.layout : await measureLayout();
+      const report = await new AxeBuilder({ page }).withTags(axeTags).analyze();
+      const contrast = ['violations', 'incomplete', 'passes', 'inapplicable'].find(outcome =>
+        report[outcome].some(rule => rule.id === 'color-contrast'));
+      const manualContrast = report.incomplete.find(rule => rule.id === 'color-contrast');
+      check.axe_runs.push({
+        state,
+        layout,
+        tags: axeTags,
+        color_contrast: contrast ?? 'not_run',
+        ...(manualContrast && {
+          color_contrast_review: manualContrast.nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+        }),
+      });
+      check.axe.push(...report.violations.map(({ id, impact, nodes }) => ({ id, impact, targets: nodes.map(node => node.target) })));
+      assert.equal(layout.horizontal_overflow, false, `Page must not overflow horizontally in ${state}`);
+      assert.deepEqual(check.axe, [], `Accessibility violations in ${state}`);
     };
     await audit();
     const shouldCapture = scenario.fixture === 'technology' ? name !== 'narrow' : name === 'mobile';
-    const details = await scenario.journey(page, shouldCapture ? capture : undefined, { name, staticView, audit });
+    const details = await scenario.journey(page, shouldCapture ? capture : undefined, {
+      name, staticView, audit,
+      finishStartup: async () => {
+        page.off('request', recordScript);
+        startup.inlineBytes ??= await measureInlineScripts(page, startup.html);
+      },
+    });
     if (details) check.journey = details;
+    const hoverPage = await openPage();
+    await loadPage(hoverPage, result.preview_url);
+    const hoverTarget = hoverPage.locator(scenario.primary).first();
+    await hoverTarget.hover();
+    const hoverMotion = await measureMotion(hoverTarget);
+    check.reduced_motion.hovered_control = hoverMotion;
+    assert.equal(hoverMotion.active_animations, 0, 'Reduced motion must suppress movement on hover');
+    if (scenario.inspectImages) {
+      const gallery = await openPage();
+      const captureImage = (key, frame) => capturePage(gallery, `${name}_${key}`, frame);
+      await checkLandingAssets(gallery, result, check, captureImage, scenario);
+    }
+    assert.deepEqual(formRequests, [], 'Unexpected requests from the demo form');
     assert.deepEqual(pageErrors, [], 'Unexpected browser errors');
     assert.deepEqual(unexpected, [], 'Unexpected external requests');
     check.status = 'PASS';
@@ -105,8 +214,118 @@ async function inspectViewport(browser, result, name, width, height, outputDirec
     check.error = error.message;
   } finally {
     result.checks.push(check);
-    await context.close();
+    await Promise.all(contexts.map(context => context.close()));
   }
+}
+
+export async function runQa(values, workspace = root) {
+  const scenario = scenarios[values.fixture ?? (values.dashboard ? 'dashboard' : 'landing')];
+  if (!Object.values(scenarios).includes(scenario)) throw new Error('Unknown fixture');
+  if (scenario.fixture && values['break-action']) throw new Error('--break-action applies to the landing page');
+  if (values['static-view'] && scenario.fixture !== 'technology') throw new Error('--static-view applies to B5');
+  const assets = values.asset ?? [];
+  if (assets.length && !scenario.inspectImages) throw new Error('--asset applies to the landing page');
+  if (values['asset-manifest'] && (!scenario.inspectImages || assets.length)) {
+    throw new Error('--asset-manifest applies to the landing page and replaces --asset');
+  }
+  const visualPackage = values['asset-manifest'] ? await readVisualPackage(values['asset-manifest']) : undefined;
+  const visualCardId = visualPackage?.receipt.visual_card_id;
+  if (values['visual-card-id'] !== undefined && values['visual-card-id'] !== visualCardId) {
+    throw new Error('--visual-card-id requires a matching published --asset-manifest');
+  }
+  const requiredAssets = visualPackage?.receipt.assets.map(({ path, sha256, scene, viewport }) => ({
+    path, sha256, scene, ...(viewport && { viewport }),
+  })) ?? await Promise.all(assets.map(async value => {
+    const scoped = /^(desktop|tablet|mobile|narrow)=(.+)$/.exec(value);
+    const path = scoped?.[2] ?? value;
+    return { path, ...(scoped && { viewport: scoped[1] }), sha256: sha256(await readFile(path)) };
+  }));
+  if (visualCardId) {
+    const names = viewports.map(([name]) => name);
+    assert.ok(requiredAssets.every(({ viewport }) => !viewport || names.includes(viewport)),
+      'Package contains an unknown viewport');
+    for (const name of names) {
+      const scenes = requiredAssets.filter(asset => !asset.viewport || asset.viewport === name).map(asset => asset.scene);
+      assert.ok(scenes.length && scenes.length === new Set(scenes).size,
+        `Package must define distinct scenes for ${name}`);
+    }
+  }
+  const reviewPaths = values['review-source'] ?? [];
+  const reviewRoot = await resolveReviewSourcesRoot(workspace, values['review-sources-root']);
+  const label = (values.label ?? 'local').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 70) || 'local';
+  const builds = join(workspace, '.studio', 'builds');
+  await mkdir(builds, { recursive: true });
+  const output = await mkdtemp(join(builds, `${label}-`));
+  const build = join(output, 'site');
+  const example = join(workspace, 'examples', scenario.fixture ?? 'landing');
+  const source = scenario.fixture ? example : join(example, 'site');
+  const input = reviewPaths.length ? join(output, 'input') : source;
+  const reviewFiles = reviewPaths.length ? await prepareReviewInput(source, input, reviewPaths) : [];
+  if (scenario.fixture) {
+    const { build: bundle } = await import('vite');
+    await bundle({ root: input, base: './', build: { outDir: build, emptyOutDir: false } });
+  } else {
+    await cp(input, build, { recursive: true });
+  }
+  if (values['break-action']) {
+    const index = join(build, 'index.html');
+    const html = await readFile(index, 'utf8');
+    await writeFile(index, html.replace('<html ', '<html data-qa-broken-action="true" '));
+  }
+
+  const snapshot = await readBuild(build);
+  const result = {
+    qa_status: 'FAIL',
+    build_path: build,
+    build_sha256: snapshotDigest(snapshot),
+    qa_report: join(output, 'qa.json'),
+    required_assets: requiredAssets,
+    screenshots: {},
+    checks: [],
+  };
+  let preview;
+  let browser;
+  const startup = scenario.measure && { files: new Set(), html: snapshot.get('index.html').toString('utf8') };
+  try {
+    preview = await startPreview(build, 0, snapshot);
+    result.preview_url = preview.url;
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.STUDIO_CHROMIUM_PATH ? { executablePath: process.env.STUDIO_CHROMIUM_PATH } : {}),
+    });
+    for (const [name, width, height] of viewports) {
+      await inspectViewport(browser, result, name, width, height, output, scenario, values['static-view'], startup);
+    }
+    if (scenario.measure) result.performance = scenario.measure(snapshot, startup.files, startup.inlineBytes);
+  } catch (error) {
+    result.error = error.message;
+  } finally {
+    await browser?.close();
+    await preview?.close();
+  }
+  if (visualCardId) {
+    result.package_check = {
+      visual_card_id: visualCardId,
+      build_sha256: result.build_sha256,
+      viewports: Object.fromEntries(result.checks.map(check => [
+        check.viewport, check.asset_coverage ?? { expected: [], matched: [] },
+      ])),
+    };
+  }
+  if (!result.error && result.checks.length === viewports.length &&
+      result.checks.every(check => check.status === 'PASS')) {
+    try {
+      assert.equal(await buildDigest(build), result.build_sha256, 'Build changed during browser QA');
+      result.qa_status = 'PASS';
+      result.review_snapshot = await publishReviewSnapshot(reviewRoot, output, input, reviewFiles, result, visualPackage);
+    } catch (error) {
+      result.qa_status = 'FAIL';
+      result.error = error.message;
+    }
+  }
+  const json = JSON.stringify(result, null, 2) + '\n';
+  await writeFile(result.qa_report, json);
+  return result;
 }
 
 async function main() {
@@ -117,61 +336,22 @@ async function main() {
       dashboard: { type: 'boolean' },
       fixture: { type: 'string' },
       'static-view': { type: 'boolean' },
+      asset: { type: 'string', multiple: true },
+      'asset-manifest': { type: 'string' },
+      'publish-package': { type: 'string' },
+      'visual-card-id': { type: 'string' },
+      'review-source': { type: 'string', multiple: true },
+      'review-sources-root': { type: 'string' },
     },
   });
-  const scenario = scenarios[values.fixture ?? (values.dashboard ? 'dashboard' : 'landing')];
-  if (!Object.values(scenarios).includes(scenario)) throw new Error('Unknown fixture');
-  if (scenario.fixture && values['break-action']) throw new Error('--break-action applies to the landing page');
-  if (values['static-view'] && scenario.fixture !== 'technology') throw new Error('--static-view applies to B5');
-  const label = values.label.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 70) || 'local';
-  const builds = join(root, '.studio', 'builds');
-  await mkdir(builds, { recursive: true });
-  const output = await mkdtemp(join(builds, `${label}-`));
-  const build = join(output, 'site');
-  const example = join(root, 'examples', scenario.fixture ?? 'landing');
-  if (scenario.fixture) {
-    const { build: bundle } = await import('vite');
-    await bundle({ root: example, base: './', build: { outDir: build, emptyOutDir: false } });
-  } else {
-    await cp(join(example, 'site'), build, { recursive: true });
+  if (values['publish-package']) {
+    const reviewRoot = await resolveReviewSourcesRoot(root, values['review-sources-root']);
+    const review = await publishVisualPackage(reviewRoot, await readVisualPackage(values['publish-package']));
+    process.stdout.write(JSON.stringify(review, null, 2) + '\n');
+    return;
   }
-  if (values['break-action']) {
-    const index = join(build, 'index.html');
-    const html = await readFile(index, 'utf8');
-    await writeFile(index, html.replace('<html ', '<html data-qa-broken-action="true" '));
-  }
-
-  const result = {
-    qa_status: 'FAIL',
-    build_path: build,
-    build_sha256: await buildDigest(build),
-    qa_report: join(output, 'qa.json'),
-    screenshots: {},
-    checks: [],
-  };
-  let preview;
-  let browser;
-  try {
-    if (scenario.measure) result.performance = await scenario.measure(build);
-    preview = await startPreview(build);
-    result.preview_url = preview.url;
-    browser = await chromium.launch({
-      headless: true,
-      ...(process.env.STUDIO_CHROMIUM_PATH ? { executablePath: process.env.STUDIO_CHROMIUM_PATH } : {}),
-    });
-    for (const [name, width, height] of viewports) {
-      await inspectViewport(browser, result, name, width, height, output, scenario, values['static-view']);
-    }
-    result.qa_status = result.checks.every(check => check.status === 'PASS') ? 'PASS' : 'FAIL';
-  } catch (error) {
-    result.error = error.message;
-  } finally {
-    await browser?.close();
-    await preview?.close();
-  }
-  const json = JSON.stringify(result, null, 2) + '\n';
-  await writeFile(result.qa_report, json);
-  process.stdout.write(json);
+  const result = await runQa(values);
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   if (result.qa_status === 'FAIL') process.exitCode = 1;
 }
 

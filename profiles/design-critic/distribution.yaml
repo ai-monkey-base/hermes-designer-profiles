@@ -1,8 +1,15 @@
 name: design-critic
-version: "0.3.0"
+version: "0.4.3"
 hermes_requires: ">=0.23.6"
 description: "Смотрит PNG реальной сборки и принимает независимое решение."
 distribution_owned:
   - SOUL.md
   - config.yaml
   - skills/visual-qa
+  - integrations/mcp/review-files.yaml
+  - integrations/mcp/package.json
+  - integrations/mcp/package-lock.json
+  - skills/web-design-guidelines
+  - skills/review-animations
+  - skills/impeccable-critique
+  - skills/hallmark-audit

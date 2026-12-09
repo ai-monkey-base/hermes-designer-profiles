@@ -6,6 +6,7 @@ memory:
 plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
-  cli: [vision, kanban, no_mcp]
+  cli: [kanban, no_mcp]
 agent:
-  disabled_toolsets: [terminal, file, browser, code_execution, computer_use]
+  image_input_mode: native
+  disabled_toolsets: [vision, video, terminal, file, browser, code_execution, computer_use]

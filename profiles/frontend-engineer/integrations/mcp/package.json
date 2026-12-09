@@ -1,0 +1,9 @@
+{
+  "name": "studio-engineer-mcp",
+  "private": true,
+  "dependencies": {
+    "@21st-dev/cli": "1.18.1",
+    "chrome-devtools-mcp": "1.15.0",
+    "shadcn": "4.24.1"
+  }
+}

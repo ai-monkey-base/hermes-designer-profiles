@@ -16,6 +16,7 @@ image_generation:
   provider: openai-codex
   plugin_version: "1.0.0"
   source: https://github.com/NousResearch/hermes-agent/tree/a6d60eda2aa6d0bf59189a79647ca8e35600a141/plugins/image_gen/openai-codex
+# tree_sha256 hashes sorted records: relative path, NUL, file SHA-256, LF.
 skills:
   frontend-design:
     role: design-director
@@ -23,27 +24,271 @@ skills:
     source: https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design
     license: Apache-2.0
     files:
-      SKILL.md: d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3
+      SKILL.md: 7069529eae5291e6b741946bce81dc1b26a25f6fe247bbfba3e2216d375211d2
       LICENSE.txt: 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594
   frontend-design-implementation:
     role: frontend-engineer
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 47934340ace26d649834b4a6d618b6cb678abbd7d4599d77d92d1975bf91b242
+      SKILL.md: 7dfbd89ae8f1290f3406dcf1126bf058d9b34986230b40b93d1874c7d0076c7e
   visual-qa:
     role: design-critic
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 7c5940c4bcdb7c811cf2cd68916cebcb86d18d302067759fedcd211e91a84505
+      SKILL.md: 2f14533b1844bb5777b8435a4ccc148f5474a7b78a21f699031d30dbc45ef669
   asset-production:
     role: visual-designer
     activation: kanban-skill
     source: profiles/visual-designer/skills/asset-production
     files:
-      SKILL.md: 6b884879cbb96fefbcb9f546af981fac64ef6972a2a116f7314182c09f1b2796
+      SKILL.md: c30e33b2d325d0662fe9fc526cbeefc35d73f99553b34417782cfe323a523777
+  hallmark-hermes:
+    role: design-director
+    activation: kanban-skill
+    source: https://github.com/thanhtantran/hallmark-hermes
+    revision: e14088d3a832e84bb76c7fe4ff3b3bc438bd1a71
+    license: MIT
+    tree_sha256: 07bd6bb1895be483053bde573ddb60627a9df72b930a8b81c397eca569c42570
+    files:
+      SKILL.md: cc156ca5f9e96bd74f6bd0a0013b74dee5a54bb25e63db2a4facdc532cd9beec
+      LICENSE: 06088a8b94598626f27612dea42300154bf7be967c85d9d3eee4490cb056af7d
+  design-taste-frontend-v1:
+    role: design-director
+    activation: kanban-skill
+    source: https://github.com/Leonxlnx/taste-skill-classics
+    revision: 5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305
+    license: MIT
+    variant: classic-art-direction
+    tree_sha256: dc78e1c6d0978d1fc49c712168a92bfe288ecddcc0ccf15389da108c485c4f1d
+    files:
+      SKILL.md: f3974b14cb27321b74a104bded2e4e410d9f5684196137321d5c571060211dfd
+      LICENSE: 4575a543ab88dad12ccea7d97e563d0bce5b448b06072e65d3264497dad326df
+  ui-ux-pro-max:
+    role: design-director
+    activation: kanban-skill
+    source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+    revision: a3cceff753ff78e86908584bf1c36e4fb4365b
+    license: MIT
+    tree_sha256: 70737354c9d2c97783d06330d20c32dd261518d8ad3af6235519f1d10f489988
+    files:
+      SKILL.md: 6bec2ea9b831a08fa973ad3ac5fdf585d483b7e7e6447cc32000991609f518d4
+      LICENSE: 738f69dfa83db5c347c678fb9d90e560877059f0de93a327c39001bff92dc014
+  21st-ui-reference:
+    role: design-director
+    activation: kanban-skill
+    source: https://github.com/21st-dev/skill
+    revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
+    license: Apache-2.0
+    tree_sha256: 85b74c881cf602e5ae561aa0ed6834a9e6778b7d4f45e1766b887ea6fef5b285
+    files:
+      SKILL.md: 394e3a3e0c9b323b3cba767f8d7d70cc3ee37fc01210279e89da390ad9e53cd9
+      LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
+  21st-ui-explore:
+    role: design-director
+    activation: kanban-skill
+    source: https://github.com/21st-dev/skill
+    revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
+    license: Apache-2.0
+    tree_sha256: 6154c75ede092c4c0a6ade7eaf164c237a441c857689dbc173ced79f4d860295
+    files:
+      SKILL.md: 8c0fdcf6a9223bf35ee0f09376ff7e31812d3bebae7bb814c022634892a2dee0
+      LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
+  21st-ui-build:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/21st-dev/skill
+    revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
+    license: Apache-2.0
+    tree_sha256: 98fee15f1338e5c0ecfdbacabf7026e0f83981407bb0479c4473dc74ce5c192f
+    files:
+      SKILL.md: 621f2b3ff83afe57d09d555dadf10a165faa1f10a1896593fde55e991b63b589
+      LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
+  hairline-create:
+    role: visual-designer
+    activation: kanban-skill
+    source: https://github.com/lucasmarkes/hairline
+    revision: 37d2e78dcb333ab30c3338e28ed4a690364ea014
+    license: MIT
+    tree_sha256: 084e9a51f980a4553f34d5805608590ace0d17f20900c739d662ff0ccadff03b
+    files:
+      SKILL.md: 8cc4d68bbc31cac8baa56f447f4fc403314cf21c69fe2d5d78b510a44868ce76
+      LICENSE: 948d56f0bc8c383c04c453136dcfb78407f97de65ff8bb4fabff2b79ddd17f59
+  hairline-adopt:
+    role: visual-designer
+    activation: kanban-skill
+    source: https://github.com/lucasmarkes/hairline
+    revision: 37d2e78dcb333ab30c3338e28ed4a690364ea014
+    license: MIT
+    tree_sha256: 9c78941e0ac3617cc477cf0c95005bc3cd826ac01e678863d888bfffcb609fb3
+    files:
+      SKILL.md: 0b53d688ce047d5bcca29fe4d2ae3d834ed4b9ff5100c02de72e7e4913404f42
+      LICENSE: 948d56f0bc8c383c04c453136dcfb78407f97de65ff8bb4fabff2b79ddd17f59
+  vercel-react-best-practices:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/vercel-labs/agent-skills
+    revision: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+    license: MIT
+    tree_sha256: 1f9be7e2e951c8ae99e48402b7008b181460b6a235cf02d5279c445d458b0b22
+    files:
+      SKILL.md: 86caea67f709b7fff55284aef003e9f6918bf16c8f5e7f1b04c46515881e08c6
+  web-design-guidelines:
+    role: design-critic
+    activation: kanban-skill
+    source: https://github.com/vercel-labs/agent-skills
+    revision: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+    license: MIT
+    tree_sha256: 33c9d8a28bddbafbd633704d0e971ee863c3d131b616579dadeffd2b3df8cbab
+    files:
+      SKILL.md: 2c6bc3b1b09ec896f824cef5b06454ee4d111f2562803880fe0ac4e3ce9251a0
+      LICENSE: 6cd1609c9c12233507cdd2ce0d32e9a721e3c27494951be06b90090deeeb7af2
+  emil-design-eng:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/emilkowalski/skills
+    revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
+    license: MIT
+    tree_sha256: cf75e1d905c289869d80bdf3cc0b6c11d4a76734991bfc69a78010aa251a47c1
+    files:
+      SKILL.md: cdbfe467e6c9a4940c3a19e795cecf1ba659378d7412e06c245c6ae49da47da6
+      LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
+  animate:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/emilkowalski/skills
+    revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
+    license: MIT
+    tree_sha256: a7ebf5687dd686295d7610cb4dcb34e246258c059ce11952c4aaa30866fda589
+    files:
+      SKILL.md: 4ce49ea635ec175b45552bae070ea07b2d6aa5367047994250c1c095b71c8585
+      LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
+  remove-animations:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/emilkowalski/skills
+    revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
+    license: MIT
+    tree_sha256: 86b3342a85ad94a2bfa03f014b1746aaa03187d64a4ceb66efa7e8ee4c33852a
+    files:
+      SKILL.md: 228d98a3d05637f2ff8fc2d1c2bd88c14783c8c901105cac39a7ae24a4d3e408
+      LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
+  choreograph:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/emilkowalski/skills
+    revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
+    license: MIT
+    tree_sha256: 5413aaeb6db41190a9fc2f2b6a561a6015a1e6a856a86eb9d16ecfe78259ac61
+    files:
+      SKILL.md: 0a6802bb2fd5a3993842d48332b8ab56ae5bab369ffa8700f85f6fcff56b8478
+      LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
+  pick-ui-library:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/emilkowalski/skills
+    revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
+    license: MIT
+    tree_sha256: fcecab39a68d3227ba8995d8a8453c48d913149250c230ef930f6acdb96e1f63
+    files:
+      SKILL.md: 23dbdc242132eda133f2fc960267010b326de32351f2b571b8d7de98e396a60d
+      LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
+  review-animations:
+    role: design-critic
+    activation: kanban-skill
+    source: https://github.com/emilkowalski/skills
+    revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
+    license: MIT
+    variant: studio-read-only
+    tree_sha256: dbb6103e0f41d105fd4c2d8c4eda3d5d7c59c0d0a70a85cff245019f2d8b4395
+    files:
+      SKILL.md: b38f5e1f34d81796db3c02b50961d109c41e8ecc6f0519531ccf31d8fede4971
+      LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
+  impeccable-critique:
+    role: design-critic
+    activation: kanban-skill
+    source: https://github.com/pbakaus/impeccable
+    revision: a4be6920a90d3ae8ac2e25fbc8e8395e99bbb329
+    license: Apache-2.0
+    variant: studio-read-only
+    tree_sha256: 417f22804e404836fac852aa0a938eb5c4f9821578b3b307a63e1dc156e86ef2
+    files:
+      SKILL.md: 42a5932079e53011c7b3ee069412eba1416bf3fe35ac15419029d55407704633
+      LICENSE: 02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+      NOTICE.md: 01bf53e5d24d64e19e9e1c33b24c37cef0d314323df7bf678c6ba22d4528a115
+  hallmark-audit:
+    role: design-critic
+    activation: kanban-skill
+    source: https://github.com/thanhtantran/hallmark-hermes
+    revision: e14088d3a832e84bb76c7fe4ff3b3bc438bd1a71
+    license: MIT
+    variant: studio-read-only
+    tree_sha256: 7983b79bb7cf8d3318db0706f5cab7e637bbfa42bdbc9b22c256542777b2239c
+    files:
+      SKILL.md: 9bfcf6ef9eee958e6e995dec78732a328dc87f910bbc454f18573a2bcd24f45b
+      LICENSE: 06088a8b94598626f27612dea42300154bf7be967c85d9d3eee4490cb056af7d
+  impeccable:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/pbakaus/impeccable
+    revision: a4be6920a90d3ae8ac2e25fbc8e8395e99bbb329
+    license: Apache-2.0
+    tree_sha256: 8b21dac6b2a93da8a49f899e8648d55cfaac926190914aedbd013755f857e9cc
+    files:
+      SKILL.md: a9de1970324707e9043010cf13a009e0472e00ad8d1a82a30715a6966fc1d816
+      LICENSE: 02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+      NOTICE.md: 01bf53e5d24d64e19e9e1c33b24c37cef0d314323df7bf678c6ba22d4528a115
+      scripts/impeccable: 05110f2624c2fc2c9b46fe99f38d8f7539819b78ec5dce78420b08b82905dbab
+  shadcn:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/shadcn-ui/ui
+    revision: a3ba5d44947e53034ac124f728e20b3b5b20e53f
+    license: MIT
+    variant: studio-pinned-cli
+    tree_sha256: e47f76f10178983055ec01ea9001e5112bec4c4026b9b39de51ddfcc66f51a28
+    files:
+      SKILL.md: 35d162ca41afeb759fab4947e01f37abffec5ed712c99151c0a2629c4061c0dc
+      LICENSE.md: 1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
 mcp:
+  chrome-devtools:
+    role: frontend-engineer
+    activation: opt-in
+    source: https://github.com/ChromeDevTools/chrome-devtools-mcp
+    npm_package: chrome-devtools-mcp
+    version: "1.15.0"
+    revision: 73a2583e5c78860e73e3ec23f30a75463643a307
+    lockfile: profiles/frontend-engineer/integrations/mcp/package-lock.json
+  review-files:
+    role: design-critic
+    activation: read-only-snapshot
+    source: https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+    npm_package: "@modelcontextprotocol/server-filesystem"
+    version: "2.4.2"
+    lockfile: profiles/design-critic/integrations/mcp/package-lock.json
+  blender:
+    role: visual-designer
+    activation: opt-in
+    source: https://projects.blender.org/lab/blender_mcp
+    version: "1.0.3"
+    revision: 2cea8d566dde07fbac28a61d698909d69724e853
+    requirements: profiles/visual-designer/integrations/mcp/blender.requirements.txt
+  21st:
+    role: design-director
+    activation: account-required
+    source: https://21st.dev/mcp
+    endpoint: https://21st.dev/api/mcp
+  details:
+    role: design-director
+    activation: account-required
+    source: https://www.details.so/mcp
+    endpoint: https://api.details.so/mcp
+  mobbin:
+    role: design-director
+    activation: account-required
+    source: https://docs.mobbin.com/mcp/clients/overview
+    endpoint: https://api.mobbin.com/mcp
   context7:
     role: frontend-engineer
     activation: opt-in
@@ -103,3 +348,13 @@ plugins:
     version: 1.2.0
     commit: 610da681bc9d1ce86b7ce600ace33d3e614d09c9
     license: MIT
+p5_runtime:
+  impeccable_engine:
+    version: "0.1.39"
+    source: https://github.com/pbakaus/impeccable/releases/tag/engine-v0.1.39
+    macos_arm64_sha256: 9fa1b1e1374573d32b016e94869fd55e66a72db45910fbe8e087905b99ad4177
+  21st_cli:
+    role: frontend-engineer
+    package: "@21st-dev/cli"
+    version: "1.18.1"
+    lockfile: profiles/frontend-engineer/integrations/mcp/package-lock.json

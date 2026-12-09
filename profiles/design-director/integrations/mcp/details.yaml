@@ -1,0 +1,10 @@
+mcp_servers:
+  details:
+    enabled: false
+    url: https://api.details.so/mcp
+    auth: oauth
+    trust: untrusted
+    tools:
+      include: [search_inspirations, get_inspiration]
+      prompts: false
+      resources: false

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { measureTechnology } from '../examples/technology/qa.mjs';
+import { readBuild } from './preview.mjs';
 import { buildDigest } from './run.mjs';
+import { prepareReviewInput, publishVisualPackage, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
 
 test('build digest binds names and bytes independently of output directory', async () => {
   const temp = await mkdtemp(join(tmpdir(), 'studio-digest-'));
@@ -25,4 +29,97 @@ test('build digest binds names and bytes independently of output directory', asy
   } finally {
     await rm(temp, { force: true, recursive: true });
   }
+});
+
+test('B5 checks the budget against the bytes frozen for preview', async t => {
+  const build = await mkdtemp(join(tmpdir(), 'studio-b5-budget-'));
+  t.after(() => rm(build, { force: true, recursive: true }));
+  await mkdir(join(build, 'assets'));
+  const entry = join(build, 'assets', 'index-test.js');
+  await writeFile(entry, Buffer.alloc(37891, ' '));
+  const frozen = await readBuild(build);
+
+  await writeFile(entry, Buffer.alloc(5883, ' '));
+  const initial = new Set(['assets/index-test.js']);
+  assert.throws(() => measureTechnology(frozen, initial), /Initial JS is 37891 bytes/);
+  assert.equal(measureTechnology(await readBuild(build), initial).initial_js_bytes, 5883);
+  await writeFile(join(build, 'startup.js'), Buffer.alloc(60 * 1024, ' '));
+  const startupBuild = await readBuild(build);
+  initial.add('startup.js');
+  assert.throws(() => measureTechnology(startupBuild, initial), /Initial JS is 67323 bytes/);
+});
+
+test('publication resumes with the same package and protects the published receipt', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-package-retry-'));
+  t.after(() => rm(temp, { force: true, recursive: true }));
+  const source = join(temp, 'source');
+  const shared = join(temp, 'shared');
+  await mkdir(source);
+  const entry = async (name, bytes) => {
+    const path = join(source, name);
+    await writeFile(path, bytes);
+    return { path, sha256: createHash('sha256').update(bytes).digest('hex') };
+  };
+  const file = join(source, 'receipt.json');
+  const receipt = {
+    visual_card_id: 't_retry',
+    manifest: await entry('ASSETS.md', 'Approved synthetic package'),
+    assets: [{ ...await entry('approved.svg', '<svg/>'), scene: 'house-on-slope' }],
+    previews: [await entry('preview.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=', 'base64'))],
+  };
+  await writeFile(file, JSON.stringify(receipt));
+  const review = await publishVisualPackage(shared, await readVisualPackage(file));
+  const published = join(shared, 'package-t_retry', 'package.json');
+  const before = await readFile(published);
+  assert.deepEqual(await publishVisualPackage(shared, await readVisualPackage(file)), review);
+
+  receipt.assets[0] = { ...await entry('approved.svg', '<svg><path/></svg>'), scene: 'house-on-slope' };
+  await writeFile(file, JSON.stringify(receipt));
+  await assert.rejects(publishVisualPackage(shared, await readVisualPackage(file)), /already published with different contents/);
+  assert.deepEqual(await readFile(published), before);
+
+  const { assets, ...legacy } = review;
+  const legacyBytes = JSON.stringify(legacy, null, 2) + '\n';
+  await writeFile(published, legacyBytes);
+  const reissueError = /Legacy package t_retry has no recorded web assets\. Reissue it under a new visual_card_id\./;
+  await assert.rejects(publishVisualPackage(shared, await readVisualPackage(file)), reissueError);
+
+  receipt.assets = [{ ...await entry('approved.svg', '<svg/>'), scene: assets[0].scene }];
+  await writeFile(file, JSON.stringify(receipt));
+  await assert.rejects(publishVisualPackage(shared, await readVisualPackage(file)), reissueError);
+
+  receipt.visual_card_id = 't_reissued';
+  await writeFile(file, JSON.stringify(receipt));
+  const reissued = await publishVisualPackage(shared, await readVisualPackage(file));
+  assert.equal(reissued.visual_card_id, 't_reissued');
+  assert.deepEqual(reissued.assets, assets);
+  assert.equal(await readFile(published, 'utf8'), legacyBytes);
+});
+
+test('review input rejects symlinks outside the selected source list', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-review-input-'));
+  t.after(() => rm(temp, { force: true, recursive: true }));
+  const source = join(temp, 'source');
+  await mkdir(join(source, 'src'), { recursive: true });
+  await writeFile(join(source, 'src', 'real-style.css'), 'body { color: black; }');
+  await symlink('real-style.css', join(source, 'src', 'style.css'));
+  await assert.rejects(prepareReviewInput(source, join(temp, 'input'), ['src/real-style.css']),
+    /Unexpected build entry: src\/style\.css/);
+});
+
+test('review snapshots use the studio root across task checkouts and role homes', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-review-root-'));
+  t.after(() => rm(temp, { force: true, recursive: true }));
+  const workspace = join(temp, 'parallel', 'checkout');
+  const studioHome = join(temp, 'studio-home');
+  const reviewRoot = join(temp, 'shared-review');
+  const engineerHome = join(studioHome, 'profiles', 'frontend-engineer');
+  await mkdir(engineerHome, { recursive: true });
+
+  await assert.rejects(resolveReviewSourcesRoot(workspace, undefined, { HERMES_HOME: engineerHome }), /Configure the shared Studio review root/);
+  await writeFile(join(studioHome, 'studio-review-sources.path'), reviewRoot + '\n');
+  assert.equal(await resolveReviewSourcesRoot(workspace, undefined, { HERMES_HOME: engineerHome }), reviewRoot);
+  assert.equal(await resolveReviewSourcesRoot(workspace, undefined, { HERMES_HOME: studioHome }), reviewRoot);
+  await assert.rejects(resolveReviewSourcesRoot(workspace, join(workspace, 'wrong'), { HERMES_HOME: engineerHome }), /differs from Studio review root/);
+  assert.equal(await resolveReviewSourcesRoot(workspace, undefined, {}), join(workspace, '.studio', 'p5', 'review-sources'));
 });

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "qa": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node qa/run.mjs",
+    "qa:b1:regression": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node --test examples/landing/qa-series.test.mjs",
+    "qa:hairline": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node --test examples/hairline/qa.test.mjs",
     "build:b3": "tsc -p examples/dashboard && vite build examples/dashboard --base ./ --outDir ../../.studio/b3/dist",
     "qa:b3": "tsc -p examples/dashboard && PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node qa/run.mjs --dashboard",
     "qa:b5": "PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node qa/run.mjs --fixture technology",

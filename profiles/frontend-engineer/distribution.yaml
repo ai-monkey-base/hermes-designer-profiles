@@ -1,5 +1,5 @@
 name: frontend-engineer
-version: "0.3.0"
+version: "0.4.4"
 hermes_requires: ">=0.23.6"
 description: "Реализует frontend на Mac и передаёт сборку с браузерным QA."
 distribution_owned:
@@ -10,3 +10,15 @@ distribution_owned:
   - integrations/mcp/context7.yaml
   - integrations/mcp/shadcn.yaml
   - integrations/mcp/storybook.yaml
+  - integrations/mcp/chrome-devtools.yaml
+  - integrations/mcp/package.json
+  - integrations/mcp/package-lock.json
+  - skills/21st-ui-build
+  - skills/vercel-react-best-practices
+  - skills/emil-design-eng
+  - skills/animate
+  - skills/remove-animations
+  - skills/choreograph
+  - skills/pick-ui-library
+  - skills/impeccable
+  - skills/shadcn
