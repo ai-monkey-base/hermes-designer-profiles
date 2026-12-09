@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Give existing Hermes profiles read-only MCP access to one local project."""
+"""Configure local project access or native local tools for existing Hermes profiles."""
 
 import argparse
 import os
@@ -9,6 +9,7 @@ from shutil import copyfile
 from tempfile import mkdtemp
 
 LOCAL_PLATFORMS = {"cli", "acp", "desktop"}
+LOCAL_TOOLS = {"terminal", "file", "browser", "code_execution", "computer_use", "vision", "video"}
 READ_TOOLS = ["read_text_file", "read_multiple_files", "read_media_file", "list_directory", "search_files"]
 READ_ONLY_FLAGS = ["--read-only", "--confine-roots"]
 
@@ -57,17 +58,53 @@ def plan_profile(config, role, project, executable):
     return updated, name
 
 
+def plan_full_local_tools(config, role):
+    from agent.skill_utils import parse_config_string_list
+    from tools.toolsets import PLATFORMS, _get_platform_tools
+
+    updated = deepcopy(config)
+    agent = updated.get("agent") or {}
+    disabled = parse_config_string_list(agent.get("disabled_toolsets") or [])
+    if LOCAL_TOOLS.intersection(disabled):
+        agent["disabled_toolsets"] = [name for name in disabled if name not in LOCAL_TOOLS]
+    selections = updated.setdefault("platform_toolsets", {})
+    servers = (config.get("mcp_servers") or {}).keys()
+    for platform in sorted(set(PLATFORMS) | LOCAL_PLATFORMS | selections.keys()):
+        before = _get_platform_tools(config, platform)
+        expected = before | LOCAL_TOOLS if platform in LOCAL_PLATFORMS else before
+        if _get_platform_tools(updated, platform) == expected:
+            continue
+
+        native = sorted(expected - servers)
+        mcp = [f"mcp-{name}" for name in sorted(expected & servers)]
+        selections[platform] = [*native, *(mcp or ["no_mcp"])]
+        if _get_platform_tools(updated, platform) != expected:
+            raise ValueError(f"{role}: cannot enable local tools while preserving {platform} selection")
+
+    return updated, "full local tools"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=Path, required=True)
-    parser.add_argument("--server", type=Path, required=True, help="Installed mcp-server-filesystem executable")
+    parser.add_argument("--server", type=Path, help="Installed mcp-server-filesystem executable")
+    parser.add_argument("--full-local-tools", action="store_true", help="Enable native local tools on CLI, ACP and Desktop")
     parser.add_argument("--apply", action="store_true", help="Write the validated configuration after making backups")
-    parser.add_argument("project", type=Path, help="Approved local project directory")
+    parser.add_argument("project", type=Path, nargs="?", help="Approved local project directory for read-only access")
     args = parser.parse_args()
-    home, project = (path.expanduser().resolve(strict=True) for path in (args.home, args.project))
-    executable = args.server.expanduser().absolute()
-    if not project.is_dir() or not executable.is_file() or not (home / "config.yaml").is_file():
-        parser.error("Expected an existing Hermes home, project directory and MCP executable")
+    home = args.home.expanduser().resolve(strict=True)
+    if not (home / "config.yaml").is_file():
+        parser.error("Expected an existing Hermes home")
+    if args.full_local_tools:
+        if args.project or args.server:
+            parser.error("--full-local-tools does not take a project directory or MCP executable")
+    else:
+        if not args.project or not args.server:
+            parser.error("Read-only access requires a project directory and --server")
+        project = args.project.expanduser().resolve(strict=True)
+        executable = args.server.expanduser().absolute()
+        if not project.is_dir() or not executable.is_file():
+            parser.error("Expected an existing project directory and MCP executable")
     os.environ["HERMES_HOME"] = str(home)
 
     from hermes_cli.config import atomic_config_replace, require_readable_config_before_write
@@ -78,7 +115,10 @@ def main():
     for role, path in paths.items():
         source = path.read_bytes()
         current = require_readable_config_before_write(path)
-        updated, name = plan_profile(current, role, project, executable)
+        if args.full_local_tools:
+            updated, name = plan_full_local_tools(current, role)
+        else:
+            updated, name = plan_profile(current, role, project, executable)
         print(f"{role}: {name} {'set up' if updated == current else 'update required'}")
         if updated != current:
             changes.append((path, source, updated))
@@ -89,7 +129,8 @@ def main():
         raise RuntimeError("A profile changed while planning; rerun the configuration")
     backup_root = home / "backups"
     backup_root.mkdir(mode=0o700, exist_ok=True)
-    backup = Path(mkdtemp(prefix="project-files-", dir=backup_root))
+    prefix = "full-local-tools-" if args.full_local_tools else "project-files-"
+    backup = Path(mkdtemp(prefix=prefix, dir=backup_root))
     for path, _, _ in changes:
         destination = backup / path.relative_to(home)
         destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -98,7 +139,8 @@ def main():
     print(f"Backups: {backup}")
     for path, _, updated in changes:
         atomic_config_replace(path, updated)
-    print(f"Applied read-only access for {project} to {len(changes)} profiles")
+    policy = "full local tools" if args.full_local_tools else f"read-only access for {project}"
+    print(f"Applied {policy} to {len(changes)} profiles")
 
 
 if __name__ == "__main__":
