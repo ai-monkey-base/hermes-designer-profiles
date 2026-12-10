@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 import { readBuild, startPreview } from '../../qa/preview.mjs';
-import { publishReviewSnapshot, resolveReviewSourcesRoot } from '../../qa/review-snapshot.mjs';
+import { publishReviewSnapshot, readReviewBrief, resolveReviewSourcesRoot } from '../../qa/review-snapshot.mjs';
 import { buildDigest, snapshotDigest } from '../../qa/run.mjs';
 
 const workspace = fileURLToPath(new URL('../..', import.meta.url));
@@ -198,6 +199,8 @@ async function runJourney(browser, url, output, report, [viewport, width, height
   }
 }
 
+const { values } = parseArgs({ options: { 'brief-dir': { type: 'string' } } });
+const brief = values['brief-dir'] ? await readReviewBrief(values['brief-dir']) : undefined;
 const builds = join(workspace, '.studio', 'builds');
 await mkdir(builds, { recursive: true });
 const output = await mkdtemp(join(builds, 'sumerki-b-'));
@@ -242,7 +245,7 @@ try {
     });
     const published = await publishReviewSnapshot(root, output, build, files, {
       ...report, qa_status: 'PASS', checks: finalChecks, browser_runs: report.checks,
-    });
+    }, undefined, { brief });
     report.review_snapshot = published;
     report.qa_status = 'PASS';
   }
