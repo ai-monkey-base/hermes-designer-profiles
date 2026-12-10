@@ -82,12 +82,14 @@ async function runJourney(browser, url, output, report, [viewport, width, height
     const work = page.getByRole('button', { name: 'Рабочий свет', exact: true });
     const evening = page.getByRole('button', { name: 'Вечерний свет', exact: true });
     const status = page.getByRole('status');
-    const capture = async state => {
+    const capture = async (state, style) => {
       const key = `${label}-${state}`;
       const file = join(output, `${key}.png`);
-      await page.screenshot({ path: file });
+      await page.screenshot({ path: file, style });
       report.screenshots[key] = file;
     };
+    const monochrome = !reduced && (viewport === 'desktop' || viewport === 'mobile');
+    const grayscale = 'html { filter: grayscale(1); }';
     const fits = async locator => {
       const rect = await locator.boundingBox();
       assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width &&
@@ -133,6 +135,10 @@ async function runJourney(browser, url, output, report, [viewport, width, height
       assert.ok(await work.evaluate(button => button === document.activeElement));
       await page.keyboard.press('Tab');
       assert.ok(await evening.evaluate(button => button === document.activeElement));
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await work.evaluate(button => button === document.activeElement));
+      await page.keyboard.press('Tab');
+      assert.ok(await evening.evaluate(button => button === document.activeElement));
     } else {
       await trigger.tap();
     }
@@ -142,12 +148,14 @@ async function runJourney(browser, url, output, report, [viewport, width, height
     assert.ok((await fits(evening)).y < frame.y);
     assert.deepEqual((await readScene()).geometry, initial.geometry);
     await capture('choices');
+    if (monochrome) await capture('mono-work', grayscale);
 
     if (keyboard) await page.keyboard.press('Enter');
     else await evening.tap();
     await expectLight(eveningLight);
     await assertMode(evening, work, 'Вечерний свет');
     await capture('evening');
+    if (monochrome) await capture('mono-evening', grayscale);
     const ax = await new AxeBuilder({ page }).withTags(axeTags).analyze();
     assert.deepEqual(ax.violations.map(({ id }) => id), []);
 
@@ -184,7 +192,9 @@ async function runJourney(browser, url, output, report, [viewport, width, height
       reduced_motion: { emulated: reduced, opacity_duration: initial.duration },
       journey: {
         input: keyboard ? 'keyboard' : 'touch',
-        ...(keyboard && { keyboard: { visible_focus: true, escape_restored_focus: true } }),
+        ...(keyboard && {
+          keyboard: { visible_focus: true, reverse_tab: true, escape_restored_focus: true },
+        }),
         motion: { stable_geometry_frames: frames.length, blended_frames: blendedFrames.length },
         states: ['work', 'evening', 'work', 'evening→work'],
       },
