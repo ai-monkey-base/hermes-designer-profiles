@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сумерки — Страница о свете</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="light.js"></script>
+</head>
+<body>
+  <main class="hero">
+    <h1>Сумерки</h1>
+    <p class="intro">Настольная лампа для работы и чтения за одним столом.</p>
+    <div class="controls">
+      <button type="button" class="cta" aria-controls="light-choices" aria-expanded="false">
+        Подобрать свет
+      </button>
+      <div class="choice-slot">
+        <div id="light-choices" class="choices" role="group" aria-label="Режим освещения" hidden>
+          <button type="button" class="mode" data-mode="work" aria-pressed="true">
+            <span class="mode-mark" aria-hidden="true"></span>
+            <span class="mode-label">Рабочий свет</span>
+          </button>
+          <button type="button" class="mode" data-mode="evening" aria-pressed="false">
+            <span class="mode-mark" aria-hidden="true"></span>
+            <span class="mode-label">Вечерний свет</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <figure class="art" data-light="work">
+      <div class="viewport-art">
+        <svg class="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 550" role="img" aria-labelledby="scene-title scene-desc">
+<title id="scene-title">Лампа «Сумерки» на письменном столе</title><desc id="scene-desc">Матовый козырёк, тонкая стойка и овальное основание; на столе лежат лист, карандаш и раскрытая книга.</desc>
+<defs>
+ <linearGradient id="wall" x2="1" y2=".8" gradientUnits="objectBoundingBox"><stop stop-color="#152333"/><stop offset=".72" stop-color="#304552"/><stop offset="1" stop-color="#1d2c3b"/></linearGradient>
+ <linearGradient id="desk" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#293a47"/><stop offset=".58" stop-color="#3f5360"/><stop offset="1" stop-color="#22323f"/></linearGradient>
+ <linearGradient id="metal" x2=".55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#adb8bb"/><stop offset=".45" stop-color="#78868d"/><stop offset="1" stop-color="#435761"/></linearGradient>
+ <linearGradient id="stem" x2="1" y2="0"><stop stop-color="#344753"/><stop offset=".47" stop-color="#a0adb1"/><stop offset=".75" stop-color="#77888f"/><stop offset="1" stop-color="#485c67"/></linearGradient>
+ <linearGradient id="pages" x2="1" y2=".55" gradientUnits="objectBoundingBox"><stop stop-color="#929b9b"/><stop offset=".49" stop-color="#788389"/><stop offset=".58" stop-color="#929d9e"/><stop offset="1" stop-color="#adb2ac"/></linearGradient>
+ <radialGradient id="work"><stop stop-color="#edf3f5" stop-opacity=".87"/><stop offset=".55" stop-color="#e1eef2" stop-opacity=".69"/><stop offset=".76" stop-color="#c4d6e0" stop-opacity=".44"/><stop offset=".88" stop-color="#bad0da" stop-opacity=".11"/><stop offset="1" stop-color="#bad0da" stop-opacity="0"/></radialGradient>
+ <radialGradient id="evening"><stop stop-color="#f0dfc0" stop-opacity=".76"/><stop offset=".44" stop-color="#efdbba" stop-opacity=".57"/><stop offset=".72" stop-color="#edd4af" stop-opacity=".32"/><stop offset="1" stop-color="#edd4af" stop-opacity="0"/></radialGradient>
+ <radialGradient id="vignette"><stop offset=".63" stop-color="#13212e" stop-opacity="0"/><stop offset="1" stop-color="#152333"/></radialGradient>
+ <clipPath id="top"><path d="M0 316 836 264 900 464 900 550H0Z"/></clipPath>
+ <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+ <filter id="texture"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" seed="11" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+</defs>
+<rect width="900" height="550" fill="url(#wall)"/>
+<path d="M0 316 836 264 900 464 900 550H0Z" fill="url(#desk)" stroke="#718893" stroke-opacity=".25"/>
+<g clip-path="url(#top)" fill="none" stroke="#96acb1" stroke-opacity=".13">
+ <path d="M0 348 851 291M0 384 860 318M0 425 872 353M0 475 884 392M0 527 898 441"/>
+</g>
+<g id="fixed-props">
+ <path d="M153 459 354 435 427 459 389 496 166 480Z" fill="#182734" opacity=".55" filter="url(#soft)"/>
+ <path d="M148 451Q196 418 270 428Q316 405 384 417L420 470Q350 473 290 497Q239 475 173 484Z" fill="#24343d" stroke="#667c83" stroke-width="2"/>
+ <path d="M148 445Q202 414 270 429Q320 401 382 412L411 464Q348 463 290 490Q237 471 173 479Z" fill="url(#pages)"/>
+ <path d="M270 429 290 490M173 475Q239 467 290 486Q352 462 407 461M176 478Q239 470 290 489Q353 465 409 464" fill="none" stroke="#36484f" stroke-opacity=".66"/>
+ <path d="M168 444Q207 426 253 436M173 451Q215 432 256 443M179 458Q217 441 259 450M183 465Q220 447 258 457M287 434Q329 415 376 420M291 441Q332 423 380 427M294 449Q337 429 382 435M298 456Q339 436 387 442M302 463Q344 443 392 449" fill="none" stroke="#46575d" stroke-opacity=".68" stroke-width="1.3"/>
+ <path d="M487 338 662 370 579 463 406 426Z" fill="#263541" opacity=".75" filter="url(#soft)"/>
+ <path d="M485 331 661 365 578 456 402 422Z" fill="#a6b0b3" stroke="#c6d0d2" stroke-opacity=".63"/>
+ <path d="M479 358 614 385M472 366 597 391M465 374 563 393M451 390 563 413M444 398 523 414" stroke="#5d7179" fill="none" opacity=".66"/>
+ <path d="M536 417 641 429" stroke="#2b3940" stroke-width="5" stroke-linecap="round"/>
+ <path d="M529 410 540 407 643 421 642 427 539 414Z" fill="#465b60"/><path d="M529 410 540 407 539 414Z" fill="#b89969"/><path d="M529 410 533 409 533 412Z" fill="#273743"/><path d="M542 407 642 421" stroke="#b1a481" stroke-width="1.3"/>
+</g>
+<g clip-path="url(#top)" style="mix-blend-mode:screen">
+ <ellipse class="illum work" cx="517" cy="400" rx="164" ry="78" transform="rotate(-8 517 400)" fill="url(#work)"/>
+ <ellipse class="illum evening" cx="462" cy="407" rx="332" ry="124" transform="rotate(-8 462 407)" fill="url(#evening)"/>
+</g>
+<g id="fixed-lamp">
+ <ellipse cx="674" cy="332" rx="101" ry="19" fill="#101e2b" opacity=".48" filter="url(#soft)"/>
+ <path d="M595 319c0 12 33 21 75 20s77-10 77-22v-6l-152 3Z" fill="#30434f"/>
+ <ellipse cx="671" cy="314" rx="76" ry="17" transform="rotate(-3 671 314)" fill="url(#metal)" stroke="#a0acb1" stroke-opacity=".37"/>
+ <ellipse cx="681" cy="313" rx="11" ry="3.7" fill="#41545e"/>
+ <path d="M675 314V139h10v175q-5 4-10 0Z" fill="url(#stem)"/>
+ <path d="M677 152v157" stroke="#c2ccd0" opacity=".35"/>
+ <path d="M464 147Q482 106 529 87Q568 71 627 78Q668 83 700 126Q705 136 693 147Q659 166 577 170Q497 173 464 153Z" fill="url(#metal)" stroke="#a6b4bb" stroke-opacity=".7"/>
+ <path d="M472 135Q497 101 538 89Q572 79 625 83" fill="none" stroke="#cad4d5" stroke-opacity=".36"/>
+ <path d="M464 149Q506 132 574 128Q652 124 699 132Q702 140 691 148Q651 167 577 172Q497 174 464 154Z" fill="#344752" stroke="#a8b7ba" stroke-width="1.5"/>
+ <path d="M476 149Q516 137 575 134Q646 130 686 136Q666 152 576 160Q508 165 476 149Z" fill="#d5dfe0"/>
+ <path class="illum evening" d="M476 149Q516 137 575 134Q646 130 686 136Q666 152 576 160Q508 165 476 149Z" fill="#f0dfc0"/>
+</g>
+<rect width="900" height="550" filter="url(#texture)" opacity=".095" style="mix-blend-mode:soft-light" pointer-events="none"/>
+<rect width="900" height="550" fill="url(#vignette)" opacity=".34" pointer-events="none"/>
+</svg>
+      </div>
+      <figcaption class="caption" role="status">Сейчас: <strong id="mode-name">Рабочий свет</strong></figcaption>
+    </figure>
+  </main>
+</body>
+</html>

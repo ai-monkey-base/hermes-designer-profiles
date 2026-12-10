@@ -29,7 +29,7 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function snapshotDigest(snapshot) {
+export function snapshotDigest(snapshot) {
   const entries = Array.from(snapshot, ([file, bytes]) => [file, sha256(bytes)]);
   return sha256(JSON.stringify(entries));
 }
