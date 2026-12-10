@@ -37,7 +37,7 @@ skills:
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 475ff58c0537e392c1e051476fd92fae19b495ee69dfd410484417bae5ff6962
+      SKILL.md: 00f3eab17789249e85b1fc553af887219091906721335b36cfe8cde281addc86
   asset-production:
     role: visual-designer
     activation: kanban-skill
