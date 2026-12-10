@@ -81,6 +81,14 @@ export async function resolveReviewSourcesRoot(workspace, directory, env = proce
   return configured;
 }
 
+export async function readReviewBrief(directory) {
+  return Object.fromEntries(await Promise.all(['PRODUCT.md', 'DESIGN.md'].map(async name => {
+    const path = join(directory, name);
+    if (!(await lstat(path)).isFile()) throw new Error(`Brief must be a regular file: ${path}`);
+    return [name, await readFile(path)];
+  })));
+}
+
 export async function publishVisualPackage(root, { receipt, root: packageRoot, manifest }) {
   if (!Array.isArray(receipt.previews) || !receipt.previews.length) {
     throw new Error('Package review requires PNG previews');
@@ -126,7 +134,7 @@ export async function publishVisualPackage(root, { receipt, root: packageRoot, m
   }
 }
 
-export async function publishReviewSnapshot(root, output, input, files, qa, visualPackage) {
+export async function publishReviewSnapshot(root, output, input, files, qa, visualPackage, { brief, motionSpec } = {}) {
   await mkdir(root, { recursive: true });
   const path = join(await realpath(root), basename(output));
   const temp = await mkdtemp(join(root, '.pending-'));
@@ -144,13 +152,29 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
       await cp(file, join(temp, name));
       screenshots[key] = join(path, name);
     }
+    const recordings = {};
+    for (const [key, file] of Object.entries(qa.recordings ?? {})) {
+      const name = basename(file);
+      await cp(file, join(temp, name));
+      recordings[key] = join(path, name);
+    }
     if (visualPackage) await writeFile(join(temp, 'ASSETS.md'), visualPackage.manifest);
+    const briefs = {};
+    for (const [name, bytes] of Object.entries(brief ?? {})) {
+      await writeFile(join(temp, name), bytes);
+      briefs[name] = { path: join(path, name), sha256: digest(bytes) };
+    }
+    const motionSpecFile = 'motion-scenes.json';
+    if (motionSpec) await writeFile(join(temp, motionSpecFile), motionSpec);
     const manifest = {
       build_path: qa.build_path,
       build_sha256: qa.build_sha256,
       qa_status: qa.qa_status,
       files,
       screenshots,
+      ...(Object.keys(recordings).length && { recordings }),
+      ...(brief && { briefs }),
+      ...(motionSpec && { motion_spec: { path: join(path, motionSpecFile), sha256: digest(motionSpec) } }),
       ...(visualPackage && {
         package_manifest_path: join(path, 'ASSETS.md'),
         package_manifest_sha256: visualPackage.receipt.manifest.sha256,

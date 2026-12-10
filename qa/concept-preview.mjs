@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+
+export async function inspectConceptPreviews(browser, result, output, viewports) {
+  const reference = [];
+  for (const [viewport, width, height] of viewports) {
+    const check = { viewport, width, height, status: 'FAIL', concepts: {} };
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const errors = [];
+    try {
+      const origin = new URL(result.preview_url).origin;
+      await context.route('**/*', route => {
+        const request = route.request();
+        if (new URL(request.url()).origin === origin && ['GET', 'HEAD'].includes(request.method())) return route.continue();
+        errors.push('External or non-read request');
+        return route.abort();
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(4000);
+      page.on('pageerror', error => errors.push(error.message));
+      for (const variant of ['a', 'b']) {
+        const response = await page.goto(new URL(`${variant}.html`, result.preview_url).href);
+        assert.ok(response?.ok(), `Missing ${variant}.html`);
+        await page.evaluate(() => document.fonts.ready);
+        const content = [];
+        for (const selector of ['h1', '[data-primary-action]']) {
+          const element = page.locator(selector);
+          await element.waitFor({ state: 'visible' });
+          const box = await element.boundingBox();
+          assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+            `${variant}: ${selector} must fit inside the first frame`);
+          content.push((await element.innerText()).replace(/\s+/g, ' ').trim());
+        }
+        assert.ok(content.every(Boolean), `${variant}: headline and CTA require text`);
+        if (!reference.length) reference.push(...content);
+        assert.deepEqual(content, reference, 'Use the same headline and CTA in both variants and viewports');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${variant}: horizontal overflow`);
+        const key = `concept-${variant}-${viewport}`;
+        const image = join(output, `${key}.png`);
+        await page.screenshot({ path: image, animations: 'disabled' });
+        result.screenshots[key] = image;
+        check.concepts[variant] = { frame: key, headline: content[0], action: content[1] };
+      }
+      assert.deepEqual(errors, [], 'Browser errors during concept capture');
+      check.status = 'PASS';
+    } catch (error) {
+      check.error = error.message;
+    } finally {
+      await context.close();
+      result.checks.push(check);
+    }
+  }
+}

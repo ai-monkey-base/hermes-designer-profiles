@@ -11,8 +11,10 @@ import { checkLanding, inspectLandingImages } from '../examples/landing/qa.mjs';
 import { checkTechnology, measureInlineScripts, measureTechnology } from '../examples/technology/qa.mjs';
 import { readBuild, startPreview } from './preview.mjs';
 import { measureMotion } from './reduced-motion.mjs';
+import { inspectMotionScenes, parseMotionSpec } from './motion-scenes.mjs';
+import { inspectConceptPreviews } from './concept-preview.mjs';
 import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage,
-  readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
+  readReviewBrief, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const viewports = [
@@ -185,7 +187,8 @@ async function inspectViewport(browser, result, name, width, height, outputDirec
       assert.deepEqual(check.axe, [], `Accessibility violations in ${state}`);
     };
     await audit();
-    const shouldCapture = scenario.fixture === 'technology' ? name !== 'narrow' : name === 'mobile';
+    const shouldCapture = scenario.fixture === 'technology' || scenario.fixture === 'dashboard'
+      ? name !== 'narrow' : name === 'mobile';
     const details = await scenario.journey(page, shouldCapture ? capture : undefined, {
       name, staticView, audit,
       finishStartup: async () => {
@@ -219,9 +222,23 @@ async function inspectViewport(browser, result, name, width, height, outputDirec
 }
 
 export async function runQa(values, workspace = root) {
-  const scenario = scenarios[values.fixture ?? (values.dashboard ? 'dashboard' : 'landing')];
-  if (!Object.values(scenarios).includes(scenario)) throw new Error('Unknown fixture');
-  if (scenario.fixture && values['break-action']) throw new Error('--break-action applies to the landing page');
+  const externalBuild = values.build !== undefined;
+  const hasMotionSpec = values['motion-spec'] !== undefined;
+  const conceptPreview = values['concept-preview'] === true;
+  if ((hasMotionSpec && conceptPreview) || externalBuild !== (hasMotionSpec || conceptPreview)) {
+    throw new Error('Use --build with either --motion-spec or --concept-preview');
+  }
+  if (externalBuild && (values.fixture || values.dashboard)) {
+    throw new Error('--build takes a project directory instead of --fixture or --dashboard');
+  }
+  if (conceptPreview && values['brief-dir']) throw new Error('Concept review takes neutral frames and keeps the approved brief separate');
+  const brief = values['brief-dir'] ? await readReviewBrief(values['brief-dir']) : undefined;
+  const motionSpecBytes = hasMotionSpec ? await readFile(values['motion-spec']) : undefined;
+  const motionSpec = motionSpecBytes ? parseMotionSpec(motionSpecBytes) : undefined;
+  const selectedViewports = externalBuild ? viewports.filter(([name]) => name === 'desktop' || name === 'mobile') : viewports;
+  const scenario = externalBuild ? {} : scenarios[values.fixture ?? (values.dashboard ? 'dashboard' : 'landing')];
+  if (!externalBuild && !Object.values(scenarios).includes(scenario)) throw new Error('Unknown fixture');
+  if ((externalBuild || scenario.fixture) && values['break-action']) throw new Error('--break-action applies to the landing page');
   if (values['static-view'] && scenario.fixture !== 'technology') throw new Error('--static-view applies to B5');
   const assets = values.asset ?? [];
   if (assets.length && !scenario.inspectImages) throw new Error('--asset applies to the landing page');
@@ -258,7 +275,7 @@ export async function runQa(values, workspace = root) {
   const output = await mkdtemp(join(builds, `${label}-`));
   const build = join(output, 'site');
   const example = join(workspace, 'examples', scenario.fixture ?? 'landing');
-  const source = scenario.fixture ? example : join(example, 'site');
+  const source = externalBuild ? values.build : scenario.fixture ? example : join(example, 'site');
   const input = reviewPaths.length ? join(output, 'input') : source;
   const reviewFiles = reviewPaths.length ? await prepareReviewInput(source, input, reviewPaths) : [];
   if (scenario.fixture) {
@@ -293,8 +310,15 @@ export async function runQa(values, workspace = root) {
       headless: true,
       ...(process.env.STUDIO_CHROMIUM_PATH ? { executablePath: process.env.STUDIO_CHROMIUM_PATH } : {}),
     });
-    for (const [name, width, height] of viewports) {
-      await inspectViewport(browser, result, name, width, height, output, scenario, values['static-view'], startup);
+    if (conceptPreview) {
+      result.stage = 'concept-preview';
+      await inspectConceptPreviews(browser, result, output, selectedViewports);
+    } else if (motionSpec) {
+      await inspectMotionScenes(browser, result, output, motionSpec, selectedViewports);
+    } else {
+      for (const [name, width, height] of selectedViewports) {
+        await inspectViewport(browser, result, name, width, height, output, scenario, values['static-view'], startup);
+      }
     }
     if (scenario.measure) result.performance = scenario.measure(snapshot, startup.files, startup.inlineBytes);
   } catch (error) {
@@ -312,12 +336,13 @@ export async function runQa(values, workspace = root) {
       ])),
     };
   }
-  if (!result.error && result.checks.length === viewports.length &&
+  if (!result.error && result.checks.length === selectedViewports.length &&
       result.checks.every(check => check.status === 'PASS')) {
     try {
       assert.equal(await buildDigest(build), result.build_sha256, 'Build changed during browser QA');
       result.qa_status = 'PASS';
-      result.review_snapshot = await publishReviewSnapshot(reviewRoot, output, input, reviewFiles, result, visualPackage);
+      result.review_snapshot = await publishReviewSnapshot(reviewRoot, output, input, reviewFiles, result, visualPackage,
+        { brief, motionSpec: motionSpecBytes });
     } catch (error) {
       result.qa_status = 'FAIL';
       result.error = error.message;
@@ -342,9 +367,16 @@ async function main() {
       'visual-card-id': { type: 'string' },
       'review-source': { type: 'string', multiple: true },
       'review-sources-root': { type: 'string' },
+      build: { type: 'string' },
+      'motion-spec': { type: 'string' },
+      'concept-preview': { type: 'boolean' },
+      'brief-dir': { type: 'string' },
     },
   });
   if (values['publish-package']) {
+    if (values.build !== undefined || values['motion-spec'] !== undefined || values['concept-preview'] || values['brief-dir']) {
+      throw new Error('--publish-package is a separate operation');
+    }
     const reviewRoot = await resolveReviewSourcesRoot(root, values['review-sources-root']);
     const review = await publishVisualPackage(reviewRoot, await readVisualPackage(values['publish-package']));
     process.stdout.write(JSON.stringify(review, null, 2) + '\n');

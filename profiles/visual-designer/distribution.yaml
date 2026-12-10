@@ -1,5 +1,5 @@
 name: visual-designer
-version: "0.2.3"
+version: "0.2.8"
 hermes_requires: ">=0.23.6"
 description: "Выпускает версионные пакеты иллюстраций по утверждённому направлению."
 distribution_owned:

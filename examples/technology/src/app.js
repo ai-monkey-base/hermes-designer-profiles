@@ -18,10 +18,22 @@ const angle = document.querySelector('#scene-angle');
 const angleValue = document.querySelector('#angle-value');
 const presets = [...document.querySelectorAll('[data-angle]')];
 const spread = document.querySelector('#spread-toggle');
+const materialStudy = new URLSearchParams(location.search).get('study') === 'materials';
+const finishOptions = document.querySelector('#finish-options');
+const finishes = [...finishOptions.querySelectorAll('button')];
 let scene;
 let loading = false;
 
 toggle.hidden = false;
+if (materialStudy) {
+  document.querySelector('#material-study').hidden = false;
+  for (const button of finishes) {
+    button.addEventListener('click', () => {
+      scene?.setFinish(button.dataset.finish);
+      for (const candidate of finishes) candidate.setAttribute('aria-pressed', String(candidate === button));
+    });
+  }
+}
 
 for (const button of layerButtons) {
   button.addEventListener('click', () => {
@@ -60,10 +72,11 @@ function bindOrbit(canvas) {
 }
 
 function closeScene(message = 'Схема') {
-  const returnFocus = controls.contains(document.activeElement);
+  const returnFocus = controls.contains(document.activeElement) || finishOptions.contains(document.activeElement);
   scene?.dispose();
   scene = undefined;
   controls.hidden = true;
+  finishOptions.hidden = true;
   diagram.hidden = false;
   toggle.textContent = 'Открыть 3D';
   toggle.setAttribute('aria-expanded', 'false');
@@ -82,11 +95,15 @@ async function loadScene() {
     context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'low-power' });
     if (!context) throw new Error('WebGL 2 unavailable');
     const { mountScene } = await import('./scene.js');
-    scene = mountScene(viewport, canvas, context, () => closeScene('3D прервано. Доступна схема.'));
+    scene = mountScene(viewport, canvas, context, () => closeScene('3D прервано. Доступна схема.'), { materialStudy });
     bindOrbit(canvas);
     scene.select(diagram.dataset.layer);
     scene.pointAt(Number(angle.value));
     scene.separate(spread.getAttribute('aria-pressed') === 'true', false);
+    if (materialStudy) {
+      scene.setFinish(finishes.find(button => button.getAttribute('aria-pressed') === 'true').dataset.finish);
+      finishOptions.hidden = false;
+    }
     diagram.hidden = true;
     controls.hidden = false;
     toggle.textContent = 'Вернуться к схеме';

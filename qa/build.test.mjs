@@ -7,7 +7,8 @@ import test from 'node:test';
 import { measureTechnology } from '../examples/technology/qa.mjs';
 import { readBuild } from './preview.mjs';
 import { buildDigest } from './run.mjs';
-import { prepareReviewInput, publishVisualPackage, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
+import { readMotionSpec } from './motion-scenes.mjs';
+import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
 
 test('build digest binds names and bytes independently of output directory', async () => {
   const temp = await mkdtemp(join(tmpdir(), 'studio-digest-'));
@@ -122,4 +123,67 @@ test('review snapshots use the studio root across task checkouts and role homes'
   assert.equal(await resolveReviewSourcesRoot(workspace, undefined, { HERMES_HOME: studioHome }), reviewRoot);
   await assert.rejects(resolveReviewSourcesRoot(workspace, join(workspace, 'wrong'), { HERMES_HOME: engineerHome }), /differs from Studio review root/);
   assert.equal(await resolveReviewSourcesRoot(workspace, undefined, {}), join(workspace, '.studio', 'p5', 'review-sources'));
+});
+
+test('motion follow-up actions are bound to recording and require a state check', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-recording-config-'));
+  t.after(() => rm(temp, { force: true, recursive: true }));
+  const path = join(temp, 'motion.json');
+  const spec = JSON.parse(await readFile(new URL('../examples/motion-stories/motion-scenes.json', import.meta.url), 'utf8'));
+  await writeFile(path, JSON.stringify(spec));
+  const [, chapter] = await readMotionSpec(path);
+  assert.equal(chapter.followUp[0].action.type, 'press');
+
+  spec.scenes[1].record = false;
+  await writeFile(path, JSON.stringify(spec));
+  await assert.rejects(readMotionSpec(path), /followUp requires record/);
+  spec.scenes[1].record = true;
+  delete spec.scenes[1].followUp[0].expect;
+  await writeFile(path, JSON.stringify(spec));
+  await assert.rejects(readMotionSpec(path), /action\/expect steps/);
+});
+
+test('motion specs keep desktop wheel and mobile swipe separate, including the recorded reversal', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-swipe-config-'));
+  t.after(() => rm(temp, { force: true, recursive: true }));
+  const path = join(temp, 'motion.json');
+  const spec = JSON.parse(await readFile(new URL('../examples/motion-stories/scroll-pilot/lenis-scenes.json', import.meta.url), 'utf8'));
+  await writeFile(path, JSON.stringify(spec));
+  const [scene] = await readMotionSpec(path);
+  assert.equal(scene.action.type, 'wheel');
+  assert.equal(scene.mobileAction.type, 'swipe');
+  assert.equal(scene.followUp[0].mobileAction.direction, 'down');
+  spec.scenes[0].action = scene.mobileAction;
+  await writeFile(path, JSON.stringify(spec));
+  await assert.rejects(readMotionSpec(path), /action must be click, press, or wheel/);
+  spec.scenes[0].action = scene.action;
+  spec.scenes[0].mobileAction.distance = 0;
+  await writeFile(path, JSON.stringify(spec));
+  await assert.rejects(readMotionSpec(path), /mobileAction must be/);
+});
+
+test('published movie and filmstrip share a review key and a frozen build', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-motion-review-'));
+  t.after(() => rm(temp, { force: true, recursive: true }));
+  const output = join(temp, 'build');
+  await mkdir(output);
+  const clip = join(output, 'gesture.webm');
+  const frames = join(output, 'gesture.png');
+  await writeFile(clip, 'clip bytes');
+  await writeFile(frames, 'frame bytes');
+  const qa = { qa_status: 'PASS', build_path: output, build_sha256: 'build-digest', checks: [],
+    screenshots: { gesture: frames }, recordings: { gesture: clip } };
+  const brief = { 'PRODUCT.md': Buffer.from('mock product'), 'DESIGN.md': Buffer.from('approved design') };
+  const motionSpec = Buffer.from('{"scenes":[]}');
+  const snapshot = await publishReviewSnapshot(join(temp, 'shared'), output, output, [], qa, undefined, { brief, motionSpec });
+  const manifest = JSON.parse(await readFile(snapshot.manifest_path, 'utf8'));
+  assert.equal(manifest.build_sha256, qa.build_sha256);
+  assert.equal(await readFile(manifest.recordings.gesture, 'utf8'), 'clip bytes');
+  assert.equal(await readFile(manifest.screenshots.gesture, 'utf8'), 'frame bytes');
+  assert.equal(await readFile(manifest.briefs['DESIGN.md'].path, 'utf8'), 'approved design');
+  assert.equal(manifest.briefs['DESIGN.md'].sha256, createHash('sha256').update(brief['DESIGN.md']).digest('hex'));
+  assert.deepEqual(await readFile(manifest.motion_spec.path), motionSpec);
+  assert.equal(manifest.motion_spec.sha256, createHash('sha256').update(motionSpec).digest('hex'));
+  const report = await readFile(manifest.qa_report_path);
+  assert.equal(createHash('sha256').update(report).digest('hex'), manifest.qa_report_sha256);
 });

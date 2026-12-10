@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { measureMotion } from '../../qa/reduced-motion.mjs';
 
-export async function checkDashboard(page, capture, { audit }) {
+export async function checkDashboard(page, capture, { name, audit }) {
   const count = page.getByRole('status');
   const metric = name => page.getByRole('article')
     .filter({ has: page.getByRole('heading', { name, exact: true }) })
@@ -67,7 +67,7 @@ export async function checkDashboard(page, capture, { audit }) {
   const drawerMotion = await measureMotion(drawer);
   assert.equal(drawerMotion.active_animations, 0,
     'The open drawer must suppress motion under the reduced-motion preference');
-  await capture?.('mobile_drawer');
+  await capture?.(`${name}_drawer`);
   await audit('drawer_open');
   const drawerElement = await drawer.elementHandle();
   let drawerCloseMotion;
@@ -87,7 +87,7 @@ export async function checkDashboard(page, capture, { audit }) {
   const emptyTitle = page.getByRole('heading', { name: 'Проекты не найдены' });
   await emptyTitle.waitFor();
   const empty = { heading: await emptyTitle.textContent(), ...await checkPortfolio(0, 0, 0, 0) };
-  await capture?.('mobile_empty');
+  if (name === 'mobile') await capture?.('mobile_empty');
   await audit('empty');
   await page.getByRole('button', { name: 'Сбросить фильтры' }).click();
   const reset = { period: await period.inputValue(), status: await status.inputValue(), ...await checkPortfolio(6, 3, 1, 1379) };
@@ -97,7 +97,7 @@ export async function checkDashboard(page, capture, { audit }) {
   await page.goto(new URL('?state=error', page.url()).href);
   const loadError = await page.getByRole('alert').textContent();
   assert.equal(loadError, 'Не удалось загрузить проекты');
-  await capture?.('mobile_error');
+  if (name === 'mobile') await capture?.('mobile_error');
   await audit('load_error');
   await page.getByRole('button', { name: 'Повторить' }).click();
   const recovered = { ...await checkPortfolio(6, 3, 1, 1379),

@@ -6,3 +6,7 @@
 - [Playwright MCP](../../design-director/integrations/mcp/playwright.yaml) для диагностики в браузере. Директор и инженер используют один фрагмент и один npm lockfile.
 
 Фрагменты MCP подключаются к `mcp_servers` локального `config.yaml` инженера. Воспроизводимая проверка сборки запускается командой QA из checkout проекта.
+
+## React Bits через shadcn
+
+Добавь запись из [`react-bits.registry.json`](mcp/react-bits.registry.json) в `registries` файла `components.json` только выбранного React-проекта. Сохрани остальные namespaces. Используй уже настроенный [shadcn MCP](mcp/shadcn.yaml) с `STUDIO_PROJECT_ROOT` этого проекта. MCP читает список, поиск и исходники; установка в проект выполняется отдельно закреплённым CLI после просмотра diff. См. [рецепт и резервный публичный путь](../skills/motion-effect-adoption/TOOLING.md#react-bits).

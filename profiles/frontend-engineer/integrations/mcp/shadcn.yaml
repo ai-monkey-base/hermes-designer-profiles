@@ -1,3 +1,4 @@
+# Project registries, including optional @react-bits, live in the project components.json.
 mcp_servers:
   shadcn:
     enabled: false

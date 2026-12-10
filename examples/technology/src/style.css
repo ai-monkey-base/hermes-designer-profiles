@@ -101,3 +101,8 @@ footer { display: flex; justify-content: space-between; gap: 14px; border-top: 1
   .material-note { min-height: 3.1em; }
   .explanation { padding-block: 29px; }
 }
+
+#material-study { margin-block-start: 1.5rem; border-top: 1px solid currentColor; padding-block-start: .9rem; }
+.study-dimensions { display: grid; gap: .45rem; }
+.study-dimensions div { display: flex; flex-wrap: wrap; gap: .25rem .6rem; justify-content: space-between; }
+.study-dimensions dd { margin: 0; font-variant-numeric: tabular-nums; }

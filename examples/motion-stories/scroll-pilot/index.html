@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Свет по пути — смена глав</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <header class="masthead"><span class="brand">Ночные прогулки</span><a href="#atlas">Маршруты</a></header>
+  <main>
+    <header class="pilot-intro">
+      <h1>Свет <span>по пути</span></h1>
+      <p class="lead">Три неторопливых выхода к реке. Каждый начинается там, где ещё горят окна.</p>
+      <a class="pilot-cta" href="#chapter-one" data-primary-action>Найти ближайший маршрут</a>
+    </header>
+    <details id="route-notes" hidden>
+      <summary>Остановки у реки</summary>
+      <ul class="route-notes-list" data-lenis-prevent tabindex="0" aria-label="Список остановок">
+        <li>Окна на площади</li><li>Первый арочный двор</li><li>Пешеходный спуск</li>
+        <li>Фонари на набережной</li><li>Скамейка у воды</li><li>Подъём на мост</li>
+      </ul>
+    </details>
+    <section id="atlas" aria-label="Атлас прогулок">
+      <div class="rail" id="rail" data-phase="static" data-chapter="one" aria-hidden="true">
+        <p>Площадь <span>Набережная</span></p>
+        <div class="rail-track"><i class="rail-fill"></i><i class="rail-point"></i></div>
+      </div>
+      <ol class="pilot-chapters" role="list">
+        <li id="chapter-one" tabindex="-1"><article><p class="eyebrow">01 · 35 мин</p><h2>Фонари на набережной</h2><p>Через проходные дворы к последним огням на воде.</p></article></li>
+        <li id="chapter-two" tabindex="-1"><article><p class="eyebrow">02 · 28 мин</p><h2>Тихие дворы</h2><p>Под арками, где слышнее шаги и шорох листьев.</p></article></li>
+        <li id="chapter-three" tabindex="-1"><article><p class="eyebrow">03 · 42 мин</p><h2>Вид с моста</h2><p>Выше воды и улиц, до первого открытого горизонта.</p></article></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,88 @@
+{
+  "scenes": [
+    {
+      "id": "chapters-native",
+      "path": "/?engine=native",
+      "action": {
+        "type": "wheel",
+        "dy": 802
+      },
+      "before": {
+        "selector": "#rail",
+        "attribute": "data-chapter",
+        "value": "one"
+      },
+      "accent": {
+        "selector": "#atlas:not([data-engine]) #rail",
+        "attribute": "data-phase",
+        "value": "accent"
+      },
+      "after": {
+        "selector": "#atlas:not([data-engine]) #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      },
+      "record": true,
+      "followUp": [
+        {
+          "action": {
+            "type": "wheel",
+            "dy": -740
+          },
+          "expect": {
+            "selector": "#atlas:not([data-engine]) #rail",
+            "attribute": "data-chapter",
+            "value": "one"
+          }
+        }
+      ],
+      "reduced": {
+        "selector": "#atlas:not([data-engine]) #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      }
+    },
+    {
+      "id": "chapters-gsap",
+      "path": "/?engine=gsap",
+      "action": {
+        "type": "wheel",
+        "dy": 802
+      },
+      "before": {
+        "selector": "#rail",
+        "attribute": "data-chapter",
+        "value": "one"
+      },
+      "accent": {
+        "selector": "#atlas[data-engine=\"gsap\"] #rail",
+        "attribute": "data-phase",
+        "value": "accent"
+      },
+      "after": {
+        "selector": "#atlas[data-engine=\"gsap\"] #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      },
+      "record": true,
+      "followUp": [
+        {
+          "action": {
+            "type": "wheel",
+            "dy": -740
+          },
+          "expect": {
+            "selector": "#atlas[data-engine=\"gsap\"] #rail",
+            "attribute": "data-chapter",
+            "value": "one"
+          }
+        }
+      ],
+      "reduced": {
+        "selector": "#atlas:not([data-engine]) #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      }
+    }
+  ]
+}

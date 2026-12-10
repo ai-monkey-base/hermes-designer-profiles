@@ -1,14 +1,15 @@
 import {
   BoxGeometry, Color, DirectionalLight, EdgesGeometry, GridHelper, Group, HemisphereLight,
-  LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, OrthographicCamera, Scene, WebGLRenderer,
+  LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, Scene, WebGLRenderer,
 } from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const depth = { cladding: 1.76, rails: .57, insulation: -.37, wall: -1.53 };
 // Offset the warm key light without changing the terracotta or wool palette.
 const concrete = { face: 0x6d8093, joints: 0x455b70 };
 const fittings = { bracket: 0x80ac95, pin: 0x5d896e, rearPlate: 0x99c3a9 };
 
-export function mountScene(viewport, canvas, context, onLost) {
+export function mountScene(viewport, canvas, context, onLost, { materialStudy = false, onFrame } = {}) {
   const renderer = new WebGLRenderer({ canvas, context });
   const world = new Scene();
   const camera = new OrthographicCamera(-4, 4, 2.5, -2.5, .1, 50);
@@ -18,7 +19,9 @@ export function mountScene(viewport, canvas, context, onLost) {
   const materials = new Map();
   const pieces = new Map();
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let environment;
   let spread = 1;
+  let spreadTarget = spread;
   let frame = 0;
   let draws = 0;
 
@@ -33,6 +36,14 @@ export function mountScene(viewport, canvas, context, onLost) {
   const grid = new GridHelper(13, 26, 0x798573, 0x485a4f);
   grid.position.y = -.14;
   world.add(sky, key, fill, grid);
+  if (materialStudy) {
+    const room = new RoomEnvironment();
+    const generator = new PMREMGenerator(renderer);
+    environment = generator.fromScene(room, .04);
+    world.environment = environment.texture;
+    room.dispose();
+    generator.dispose();
+  }
 
   function block(parent, color, size, position) {
     if (!materials.has(color)) materials.set(color, new MeshStandardMaterial({ color, roughness: .88 }));
@@ -84,9 +95,10 @@ export function mountScene(viewport, canvas, context, onLost) {
     for (const y of [.68, 2.04]) block(wall, fittings.rearPlate, [.22, .16, .055], [x, y, -.163]);
   }
 
-  function render() {
+  function render(time) {
     renderer.render(world, camera);
     canvas.dataset.frames = String(++draws);
+    onFrame?.(time);
   }
 
   function resize() {
@@ -103,10 +115,23 @@ export function mountScene(viewport, canvas, context, onLost) {
     render();
   }
 
-  function setSpread(value) {
+  function setSpread(value, time) {
     spread = value;
     for (const [layer, { group }] of pieces) group.position.z = depth[layer] * value;
-    render();
+    canvas.dataset.spread = value.toFixed(3);
+    render(time);
+  }
+
+  function stopSeparation() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    delete canvas.dataset.moving;
+  }
+
+  function settleReduced() {
+    if (!motion.matches || !frame) return;
+    stopSeparation();
+    setSpread(spreadTarget);
   }
 
   const observer = new ResizeObserver(resize);
@@ -115,47 +140,69 @@ export function mountScene(viewport, canvas, context, onLost) {
     onLost();
   };
   canvas.addEventListener('webglcontextlost', lost);
+  motion.addEventListener('change', settleReduced);
   viewport.append(canvas);
   observer.observe(viewport);
   camera.position.set(4.5, 3.4, 5.9);
   camera.lookAt(0, 1.16, 0);
   resize();
 
+  function frameView({ degrees, focus = [0, 1.16, 0], zoom = 1 }) {
+    const [x, y, z] = focus;
+    const radians = degrees * Math.PI / 180;
+    camera.position.set(x + Math.sin(radians) * 7.5, y + 2.24, z + Math.cos(radians) * 7.5);
+    camera.lookAt(x, y, z);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    render();
+  }
+
   return {
+    setFinish(finish) {
+      for (const color of terracotta) {
+        const material = materials.get(color);
+        material.metalness = .12;
+        material.roughness = finish === 'satin' ? .24 : .88;
+      }
+      canvas.dataset.finish = finish;
+      render();
+    },
     select(layer) {
       for (const [name, { highlight }] of pieces) highlight.visible = name === layer;
       render();
     },
-    pointAt(degrees) {
-      const radians = degrees * Math.PI / 180;
-      camera.position.set(Math.sin(radians) * 7.5, 3.4, Math.cos(radians) * 7.5);
-      camera.lookAt(0, 1.16, 0);
-      render();
-    },
+    frameView,
+    pointAt(degrees) { frameView({ degrees }); },
     separate(expanded, animate = true) {
-      cancelAnimationFrame(frame);
+      stopSeparation();
       const target = expanded ? 1 : .25;
-      if (!animate || motion.matches) {
+      spreadTarget = target;
+      if (!animate || motion.matches || spread === target) {
         setSpread(target);
         return;
       }
       const initial = spread;
       const start = performance.now();
+      canvas.dataset.moving = 'true';
       const step = now => {
-        const progress = Math.min((now - start) / 240, 1);
-        setSpread(initial + (target - initial) * (1 - (1 - progress) ** 3));
+        const progress = Math.max(0, Math.min((now - start) / 240, 1));
+        setSpread(initial + (target - initial) * (1 - (1 - progress) ** 3), now);
         if (progress < 1) frame = requestAnimationFrame(step);
+        else stopSeparation();
       };
       frame = requestAnimationFrame(step);
     },
     dispose() {
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      stopSeparation();
+      motion.removeEventListener('change', settleReduced);
       canvas.removeEventListener('webglcontextlost', lost);
       unit.dispose();
       edges.dispose();
       outline.dispose();
       for (const material of materials.values()) material.dispose();
+      world.environment = null;
+      environment?.dispose();
       grid.dispose();
       renderer.forceContextLoss();
       renderer.dispose();

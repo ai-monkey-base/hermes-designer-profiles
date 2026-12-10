@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Свет по пути — ночные прогулки</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead"><span class="brand">Ночные прогулки</span><a href="#atlas">Маршруты</a></header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="intro">
+        <p class="eyebrow">Пешеходный атлас</p>
+        <h1 id="title">Свет <span>по пути</span></h1>
+        <p class="lead">Три неторопливых выхода к реке. Каждый начинается там, где ещё горят окна.</p>
+        <button id="choose" type="button" data-primary-action aria-controls="chosen">Найти ближайший маршрут</button>
+        <div class="result-slot">
+          <p id="chosen" hidden>Ближайший выход — <a href="#atlas">Фонари на набережной</a>.</p>
+          <span id="route-status" class="visually-hidden" role="status"></span>
+        </div>
+      </div>
+      <figure class="map" id="scene" data-state="waiting" aria-label="Условная схема: от площади к набережной">
+        <svg class="map-wide" viewBox="0 0 760 510" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id="grid-wide" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#333950"/></pattern>
+          </defs>
+          <path fill="url(#grid-wide)" d="M0 0H760V510H0Z"/>
+          <path class="river" d="M-30 434C61 431 158 475 282 436C396 401 411 332 479 290C550 246 623 283 692 231C742 193 762 165 790 93L790 221C759 279 712 318 653 333C575 352 541 330 494 365C433 412 388 467 307 491C174 534 71 498-30 515Z"/>
+          <path fill="none" stroke="#475980" stroke-width="2" d="M-30 455C64 449 167 496 289 455C391 424 419 357 486 314C545 276 614 312 689 259C739 224 769 179 790 122M-30 480C61 474 173 518 303 478C399 448 427 386 496 340C548 305 608 339 691 290C738 262 771 217 790 177"/>
+        </svg>
+        <svg class="map-compact" viewBox="0 0 344 180" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id="grid-compact" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#333950"/></pattern>
+          </defs>
+          <path fill="url(#grid-compact)" d="M0 0H344V180H0Z"/>
+          <path class="river" d="M-4 152C55 145 79 174 124 157C170 140 179 106 229 111C280 116 315 89 348 59V104C312 134 285 148 235 146C193 144 168 175 133 184H-4Z"/>
+        </svg>
+        <div class="trail" aria-hidden="true">
+          <span class="waypoint origin"><span>Площадь</span></span>
+          <span class="waypoint destination"><span>Набережная</span></span>
+          <span class="signal"></span>
+        </div>
+      </figure>
+    </section>
+    <ol class="program" aria-label="Программа прогулок" role="list">
+      <li><span class="program-number" aria-hidden="true">01</span> Фонари на набережной <small>· 35 мин</small></li>
+      <li><span class="program-number" aria-hidden="true">02</span> Тихие дворы <small>· 28 мин</small></li>
+      <li><span class="program-number" aria-hidden="true">03</span> Вид с моста <small>· 42 мин</small></li>
+    </ol>
+    <section class="atlas" id="atlas" aria-label="Атлас прогулок" tabindex="-1">
+      <div class="details">
+        <div class="route-content" aria-live="polite" aria-atomic="true">
+          <p id="counter" class="eyebrow">1 из 3 · 35 мин</p>
+          <h2 id="route-title">Фонари на набережной</h2>
+          <p id="description">Через проходные дворы к последним огням на воде.</p>
+        </div>
+        <div class="controls">
+          <button id="previous" type="button" disabled>Предыдущий</button>
+          <button id="next" type="button">Следующий</button>
+        </div>
+      </div>
+      <div class="chapter" id="chapter" data-chapter="one" aria-hidden="true"><span>01</span></div>
+    </section>
+  </main>
+</body>
+</html>

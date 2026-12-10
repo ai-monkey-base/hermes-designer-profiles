@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
+import { swipeTouch } from '../../qa/touch-input.mjs';
 
 export function measureInlineScripts(page, html) {
   return page.evaluate(source => {
@@ -192,20 +193,9 @@ export async function checkTechnology(page, capture, { name, staticView, audit, 
     await page.evaluate(() => window.scrollTo(0, 0));
     const touchX = Math.round(viewport.x + viewport.width / 2);
     const touchY = Math.round(viewport.y + viewport.height * .8);
-    const cdp = await page.context().newCDPSession(page);
-    try {
-      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: touchX, y: touchY }] });
-      for (const distance of [25, 55, 90, 130, 175]) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: touchX, y: touchY - distance }] });
-      }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await page.waitForFunction(() => window.scrollY > 0, null, { timeout: 5000 });
-      assert.equal(await slider.inputValue(), '38', 'A vertical touch swipe over the canvas must not rotate it');
-    } finally {
-      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-      await cdp.detach();
-    }
+    await swipeTouch(page, { direction: 'up', distance: 175, origin: { x: touchX, y: touchY }, emulate: true });
+    await page.waitForFunction(() => window.scrollY > 0, null, { timeout: 5000 });
+    assert.equal(await slider.inputValue(), '38', 'A vertical touch swipe over the canvas must not rotate it');
   }
 
   await page.getByRole('button', { name: 'Вернуться к схеме' }).press('Enter');

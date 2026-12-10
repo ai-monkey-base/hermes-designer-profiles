@@ -1,0 +1,27 @@
+{
+  "scenes": [
+    {
+      "id": "choose-route",
+      "action": { "type": "click", "selector": "#choose" },
+      "before": { "selector": "#scene", "attribute": "data-state", "value": "waiting" },
+      "accent": { "selector": ".signal", "animation": "left" },
+      "after": { "selector": "#scene", "attribute": "data-state", "value": "selected" },
+      "record": true
+    },
+    {
+      "id": "change-chapter",
+      "path": "/#atlas",
+      "action": { "type": "click", "selector": "#next" },
+      "before": { "selector": "#chapter", "attribute": "data-chapter", "value": "one" },
+      "accent": { "selector": ".chapter span", "animation": "chapter-reveal" },
+      "after": { "selector": "#chapter", "attribute": "data-chapter", "value": "two" },
+      "record": true,
+      "followUp": [
+        {
+          "action": { "type": "press", "selector": "#previous", "key": "Enter" },
+          "expect": { "selector": "#chapter", "attribute": "data-chapter", "value": "one" }
+        }
+      ]
+    }
+  ]
+}

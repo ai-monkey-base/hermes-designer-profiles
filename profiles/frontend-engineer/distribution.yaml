@@ -1,14 +1,17 @@
 name: frontend-engineer
-version: "0.4.4"
+version: "0.4.14"
 hermes_requires: ">=0.23.6"
 description: "Реализует frontend на Mac и передаёт сборку с браузерным QA."
 distribution_owned:
   - SOUL.md
   - config.yaml
   - skills/frontend-design-implementation
+  - skills/motion-effect-adoption
+  - skills/gsap-scrolltrigger
   - integrations/README.md
   - integrations/mcp/context7.yaml
   - integrations/mcp/shadcn.yaml
+  - integrations/mcp/react-bits.registry.json
   - integrations/mcp/storybook.yaml
   - integrations/mcp/chrome-devtools.yaml
   - integrations/mcp/package.json

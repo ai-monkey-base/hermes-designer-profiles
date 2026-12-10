@@ -31,19 +31,20 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 7dfbd89ae8f1290f3406dcf1126bf058d9b34986230b40b93d1874c7d0076c7e
+      SKILL.md: 57012cb2b644fd2d801282c7868a669b4cf8e48d7820882dffdaa3b4522b8842
   visual-qa:
     role: design-critic
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 2f14533b1844bb5777b8435a4ccc148f5474a7b78a21f699031d30dbc45ef669
+      SKILL.md: 475ff58c0537e392c1e051476fd92fae19b495ee69dfd410484417bae5ff6962
   asset-production:
     role: visual-designer
     activation: kanban-skill
     source: profiles/visual-designer/skills/asset-production
     files:
-      SKILL.md: c30e33b2d325d0662fe9fc526cbeefc35d73f99553b34417782cfe323a523777
+      SKILL.md: 549dca068681c916016d143e5b077adb518a44f84321f97a48e8692f9fa31838
+      MATERIAL_STUDY.md: 89a4cb0f476dee81f276534e5ec724f45d76b2221189f229770934e2a1ab82f3
   hallmark-hermes:
     role: design-director
     activation: kanban-skill
@@ -201,9 +202,9 @@ skills:
     revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
     license: MIT
     variant: studio-read-only
-    tree_sha256: dbb6103e0f41d105fd4c2d8c4eda3d5d7c59c0d0a70a85cff245019f2d8b4395
+    tree_sha256: 84b3f7d2508fab94481b2e817c6121a0a9959664a497643f0dcd7c881ded3037
     files:
-      SKILL.md: b38f5e1f34d81796db3c02b50961d109c41e8ecc6f0519531ccf31d8fede4971
+      SKILL.md: 233bc6c288378e05abcf27f229c67c221e8cc6d5808399fd06dc998f147695df
       LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
   impeccable-critique:
     role: design-critic
@@ -251,7 +252,40 @@ skills:
     files:
       SKILL.md: 35d162ca41afeb759fab4947e01f37abffec5ed712c99151c0a2629c4061c0dc
       LICENSE.md: 1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
+  motion-art-direction:
+    role: design-director
+    activation: kanban-skill
+    source: profiles/design-director/skills/motion-art-direction
+    files:
+      SKILL.md: 2513df67769962bce7e22d5ffdfabd65688969d8d5b71a7a0637f9eeb762e92f
+      CONCEPT_REVIEW.md: 830a21b370bb5feed0e84dbd5f654b349ca17fa9b2e06b6c2c3ac7bb79b7a8f3
+      INTERACTIVE.md: 23f4a413b0b0d129e95446885d0353d5f86fb46fd1d22e673748bf8f24ab720f
+  motion-effect-adoption:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: profiles/frontend-engineer/skills/motion-effect-adoption
+    files:
+      SKILL.md: a0f8c9d335ed803189105a1ac716a687168a721ffba98ca28ae46e3350effbcc
+      TOOLING.md: 71d7afc5f5384843c6eeb16a2eb9aacab18b926e61a071c713d7f716e8d6e766
+      3D_NARRATIVE.md: 3932b1c192f38b8958839cb902c31aba9b64aa07d1d95afd4db6447f8c748f49
+  gsap-scrolltrigger:
+    role: frontend-engineer
+    activation: kanban-skill
+    source: https://github.com/greensock/gsap-skills
+    revision: aed9cfd3277740755f6bfc1155c7aa645403b760
+    license: MIT
+    variant: studio-opt-in-native
+    upstream_skill_sha256: 9351b6666a4749c0740406ea363aaccb99a087ff45cc5e8b99a0f367facf3ef4
+    tree_sha256: 46eb080955fbc9ed3b92a707eb316eb655063733589291ba25e11e6f92b285e8
+    files:
+      SKILL.md: 497085ebf24e64b00be5a6cae3bd51842fb8c7c70a3fb2362b804b04ee16721d
+      LICENSE: 51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90
 mcp:
+  getlayers:
+    role: design-director
+    activation: account-required
+    source: https://www.getlayers.ai/mcp
+    endpoint: https://mcp.getlayers.ai/mcp
   chrome-devtools:
     role: frontend-engineer
     activation: opt-in

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2efe4" />
+    <title>Как облицовка держится на стене · Слой / Лаб</title>
+  </head>
+  <body>
+    <header class="top">
+      <div class="shell top-inner">
+        <a class="brand" href="#intro"><span aria-hidden="true">∧</span> СЛОЙ / ЛАБ</a>
+        <nav aria-label="Разделы"><a href="#study">Узел</a><a href="#assembly">Как устроен</a></nav>
+      </div>
+    </header>
+    <main class="shell" id="intro">
+      <header class="intro">
+        <div><p class="eyebrow">Узел Ф–01 · Учебная модель</p><h1>Что держит облицовку<span>.</span></h1></div>
+        <p>Посмотрите на панель снаружи, затем найдите кронштейн и проследите, как он соединяет направляющую с несущей стеной.</p>
+      </header>
+
+      <section id="study" class="study" aria-labelledby="story-title" data-stage="overview" data-renderer="static">
+        <figure class="plate">
+          <div class="plate-head"><span>Крепление фасада</span><strong id="story-title">Фасад в сборе</strong></div>
+          <div id="viewport" class="viewport">
+            <img id="story-poster" src="./posters/overview.webp" width="900" height="500" alt="Собранный фасад с терракотовой облицовкой и видимой кромкой стены" />
+          </div>
+          <figcaption class="plate-foot"><span>Наружная панель → стена</span><span id="story-status" role="status">Статичный вид</span></figcaption>
+        </figure>
+        <div class="legend">
+          <h2>Путь нагрузки</h2>
+          <ol class="story-cues" id="story-cues" hidden>
+            <li><button type="button" class="story-cue" data-cue="overview" aria-current="step">Фасад в сборе</button></li>
+            <li><button type="button" class="story-cue" data-cue="detail">Кронштейн крупно</button></li>
+            <li><button type="button" class="story-cue" data-cue="layers">Слои в разрезе</button></li>
+          </ol>
+          <p id="story-note" class="material-note" aria-live="polite">Облицовка закрывает крепёж. Вес панели передаётся на металлические направляющие.</p>
+          <button type="button" class="story-toggle" id="story-toggle" aria-pressed="false" hidden>Открыть 3D</button>
+        </div>
+      </section>
+
+      <section class="explanation" id="assembly" aria-labelledby="assembly-title">
+        <div><p class="eyebrow">Крепление</p><h2 id="assembly-title">Панель, кронштейн и стена</h2></div>
+        <div>
+          <p><strong>Снаружи.</strong> Панель опирается на направляющие. Кронштейн скрыт за панелью.</p>
+          <p><strong>Крупный план.</strong> Кронштейн находится у стыка направляющей с утеплителем. Крепёж проходит через утеплитель к стене.</p>
+          <p><strong>В разрезе.</strong> Наружная панель, направляющие, утеплитель и стена видны по отдельности. Размеры модели условны.</p>
+        </div>
+      </section>
+
+      <details class="story-profile" id="story-profile" hidden>
+        <summary>Замер производительности</summary>
+        <p>Пройдите шаги в обе стороны, остановите взаимодействие и сохраните JSON.</p>
+        <button type="button" id="save-profile">Сохранить JSON</button>
+        <output id="profile-status" role="status"></output>
+      </details>
+    </main>
+    <footer class="shell"><span>СЛОЙ / ЛАБ</span><span>Учебная модель</span></footer>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

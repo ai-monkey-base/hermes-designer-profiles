@@ -1,0 +1,108 @@
+{
+  "scenes": [
+    {
+      "id": "scroll-native",
+      "path": "/?engine=gsap&scroll=native#atlas",
+      "action": {
+        "type": "wheel",
+        "dy": 395
+      },
+      "mobileAction": {
+        "type": "swipe",
+        "direction": "up",
+        "distance": 396
+      },
+      "before": {
+        "selector": "#rail",
+        "attribute": "data-chapter",
+        "value": "one"
+      },
+      "accent": {
+        "selector": "#atlas[data-engine=\"gsap\"] #rail",
+        "attribute": "data-phase",
+        "value": "accent"
+      },
+      "after": {
+        "selector": "#atlas[data-engine=\"gsap\"] #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      },
+      "reduced": {
+        "selector": "#atlas:not([data-engine]):not([data-scroll-driver]) #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      },
+      "record": true,
+      "followUp": [
+        {
+          "action": {
+            "type": "wheel",
+            "dy": -310
+          },
+          "mobileAction": {
+            "type": "swipe",
+            "direction": "down",
+            "distance": 340
+          },
+          "expect": {
+            "selector": "#rail",
+            "attribute": "data-chapter",
+            "value": "one"
+          }
+        }
+      ]
+    },
+    {
+      "id": "scroll-lenis",
+      "path": "/?engine=gsap&scroll=lenis#atlas",
+      "action": {
+        "type": "wheel",
+        "dy": 395
+      },
+      "mobileAction": {
+        "type": "swipe",
+        "direction": "up",
+        "distance": 396
+      },
+      "before": {
+        "selector": "#rail",
+        "attribute": "data-chapter",
+        "value": "one"
+      },
+      "accent": {
+        "selector": "#atlas[data-engine=\"gsap\"] #rail",
+        "attribute": "data-phase",
+        "value": "accent"
+      },
+      "after": {
+        "selector": "#atlas[data-engine=\"gsap\"] #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      },
+      "reduced": {
+        "selector": "#atlas:not([data-engine]):not([data-scroll-driver]) #rail",
+        "attribute": "data-chapter",
+        "value": "two"
+      },
+      "record": true,
+      "followUp": [
+        {
+          "action": {
+            "type": "wheel",
+            "dy": -310
+          },
+          "mobileAction": {
+            "type": "swipe",
+            "direction": "down",
+            "distance": 340
+          },
+          "expect": {
+            "selector": "#rail",
+            "attribute": "data-chapter",
+            "value": "one"
+          }
+        }
+      ]
+    }
+  ]
+}
