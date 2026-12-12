@@ -9,10 +9,11 @@ import { chromium } from 'playwright';
 import { checkDashboard } from '../examples/dashboard/qa.mjs';
 import { checkLanding, inspectLandingImages } from '../examples/landing/qa.mjs';
 import { checkTechnology, measureInlineScripts, measureTechnology } from '../examples/technology/qa.mjs';
-import { readBuild, startPreview } from './preview.mjs';
+import { buildDigest, readBuild, snapshotDigest, startPreview } from './preview.mjs';
 import { measureMotion } from './reduced-motion.mjs';
 import { inspectMotionScenes, parseMotionSpec } from './motion-scenes.mjs';
 import { inspectConceptPreviews } from './concept-preview.mjs';
+import { parseConceptSpec } from './concept-spec.mjs';
 import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage,
   readReviewBrief, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
 
@@ -29,14 +30,7 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export function snapshotDigest(snapshot) {
-  const entries = Array.from(snapshot, ([file, bytes]) => [file, sha256(bytes)]);
-  return sha256(JSON.stringify(entries));
-}
-
-export async function buildDigest(directory) {
-  return snapshotDigest(await readBuild(directory));
-}
+export { buildDigest, snapshotDigest } from './preview.mjs';
 
 const scenarios = {
   landing: { primary: '#primary-cta', journey: checkLanding, inspectImages: inspectLandingImages, projectScene: 'house-on-slope' },
@@ -225,6 +219,7 @@ export async function runQa(values, workspace = root) {
   const externalBuild = values.build !== undefined;
   const hasMotionSpec = values['motion-spec'] !== undefined;
   const conceptPreview = values['concept-preview'] === true;
+  assert.ok(!values['concept-spec'] || conceptPreview, '--concept-spec requires --concept-preview');
   if ((hasMotionSpec && conceptPreview) || externalBuild !== (hasMotionSpec || conceptPreview)) {
     throw new Error('Use --build with either --motion-spec or --concept-preview');
   }
@@ -233,6 +228,14 @@ export async function runQa(values, workspace = root) {
   }
   if (conceptPreview && values['brief-dir']) throw new Error('Concept review takes neutral frames and keeps the approved brief separate');
   const brief = values['brief-dir'] ? await readReviewBrief(values['brief-dir']) : undefined;
+  const gitRevision = values['git-revision'];
+  assert.ok(gitRevision === undefined || (brief && /^[0-9a-f]{40}$/.test(gitRevision)),
+    '--git-revision requires a full Git SHA and --brief-dir');
+  assert.ok(!values['assets-doc'] || (brief && !values['asset-manifest']),
+    '--assets-doc requires --brief-dir and applies when no --asset-manifest is supplied');
+  const assetsDoc = values['assets-doc'] ? await readFile(values['assets-doc']) : undefined;
+  const conceptSpecBytes = values['concept-spec'] ? await readFile(values['concept-spec']) : undefined;
+  const conceptSpec = conceptSpecBytes ? parseConceptSpec(conceptSpecBytes) : undefined;
   const motionSpecBytes = hasMotionSpec ? await readFile(values['motion-spec']) : undefined;
   const motionSpec = motionSpecBytes ? parseMotionSpec(motionSpecBytes) : undefined;
   const selectedViewports = externalBuild ? viewports.filter(([name]) => name === 'desktop' || name === 'mobile') : viewports;
@@ -295,6 +298,7 @@ export async function runQa(values, workspace = root) {
     qa_status: 'FAIL',
     build_path: build,
     build_sha256: snapshotDigest(snapshot),
+    ...(gitRevision && { git_sha: gitRevision }),
     qa_report: join(output, 'qa.json'),
     required_assets: requiredAssets,
     screenshots: {},
@@ -312,7 +316,7 @@ export async function runQa(values, workspace = root) {
     });
     if (conceptPreview) {
       result.stage = 'concept-preview';
-      await inspectConceptPreviews(browser, result, output, selectedViewports);
+      await inspectConceptPreviews(browser, result, output, selectedViewports, conceptSpec);
     } else if (motionSpec) {
       await inspectMotionScenes(browser, result, output, motionSpec, selectedViewports);
     } else {
@@ -342,7 +346,7 @@ export async function runQa(values, workspace = root) {
       assert.equal(await buildDigest(build), result.build_sha256, 'Build changed during browser QA');
       result.qa_status = 'PASS';
       result.review_snapshot = await publishReviewSnapshot(reviewRoot, output, input, reviewFiles, result, visualPackage,
-        { brief, motionSpec: motionSpecBytes });
+        { brief, motionSpec: motionSpecBytes, conceptSpec: conceptSpecBytes, assetsDoc });
     } catch (error) {
       result.qa_status = 'FAIL';
       result.error = error.message;
@@ -370,11 +374,15 @@ async function main() {
       build: { type: 'string' },
       'motion-spec': { type: 'string' },
       'concept-preview': { type: 'boolean' },
+      'concept-spec': { type: 'string' },
       'brief-dir': { type: 'string' },
+      'git-revision': { type: 'string' },
+      'assets-doc': { type: 'string' },
     },
   });
   if (values['publish-package']) {
-    if (values.build !== undefined || values['motion-spec'] !== undefined || values['concept-preview'] || values['brief-dir']) {
+    if (['build', 'motion-spec', 'concept-preview', 'concept-spec', 'brief-dir', 'git-revision', 'assets-doc']
+      .some(key => values[key] !== undefined)) {
       throw new Error('--publish-package is a separate operation');
     }
     const reviewRoot = await resolveReviewSourcesRoot(root, values['review-sources-root']);

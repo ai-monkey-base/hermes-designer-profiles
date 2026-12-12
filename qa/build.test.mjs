@@ -8,7 +8,42 @@ import { measureTechnology } from '../examples/technology/qa.mjs';
 import { readBuild } from './preview.mjs';
 import { buildDigest } from './run.mjs';
 import { readMotionSpec } from './motion-scenes.mjs';
-import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
+import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage, readReviewBrief,
+  readVisualPackage, resolveReviewSourcesRoot, verifyReviewSnapshot } from './review-snapshot.mjs';
+
+test('final review checks frozen build, current briefs and published media', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'studio-review-verification-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const build = join(temp, 'build');
+  const briefDirectory = join(temp, 'approved');
+  await Promise.all([mkdir(build), mkdir(briefDirectory)]);
+  const index = join(build, 'index.html');
+  const product = join(briefDirectory, 'PRODUCT.md');
+  const frame = join(temp, 'frame.png');
+  await Promise.all([
+    writeFile(index, 'verified build'), writeFile(product, 'approved product'),
+    writeFile(join(briefDirectory, 'DESIGN.md'), 'approved design'), writeFile(frame, 'captured frame'),
+  ]);
+  const gitRevision = 'a'.repeat(40);
+  const buildHash = await buildDigest(build);
+  const qa = { qa_status: 'PASS', git_sha: gitRevision, build_path: build, build_sha256: buildHash,
+    checks: [{ viewport: 'mobile', status: 'PASS' }], screenshots: { mobile: frame } };
+  const snapshot = await publishReviewSnapshot(join(temp, 'review'), join(temp, 'output'), build, [], qa, undefined,
+    { brief: await readReviewBrief(briefDirectory) });
+  const verify = overrides => verifyReviewSnapshot(snapshot.manifest_path, { briefDirectory, gitRevision, buildHash, ...overrides });
+  assert.equal((await verify()).manifest.build_sha256, buildHash);
+  await assert.rejects(verify({ gitRevision: 'b'.repeat(40) }), /Git SHA differs/);
+  await assert.rejects(verify({ buildHash: 'b'.repeat(64) }), /differs from the engineering card/);
+  await writeFile(product, 'next round');
+  await assert.rejects(verify(), /Published brief is stale: PRODUCT.md/);
+  await writeFile(product, 'approved product');
+  await writeFile(snapshot.screenshots.mobile, 'changed frame');
+  await assert.rejects(verify(), /Published package file changed/);
+  await rm(snapshot.screenshots.mobile);
+  await assert.rejects(verify(), { code: 'ENOENT' });
+  await writeFile(index, 'changed candidate');
+  await assert.rejects(verify(), /Frozen build digest changed/);
+});
 
 test('build digest binds names and bytes independently of output directory', async () => {
   const temp = await mkdtemp(join(tmpdir(), 'studio-digest-'));

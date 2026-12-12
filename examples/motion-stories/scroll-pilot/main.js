@@ -84,3 +84,4 @@ if (params.get('scroll') === 'lenis' && matchMedia('(hover: hover) and (pointer:
   const { bindSmoothScroll } = await import('./smooth-scroll.js');
   bindSmoothScroll(atlas, runtime);
 }
+atlas.dataset.runtimeReady = '';

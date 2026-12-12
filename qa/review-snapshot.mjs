@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { buildFiles, readBuild } from './preview.mjs';
+import { buildFiles, readBuild, snapshotDigest } from './preview.mjs';
+import { parseMotionSpec } from './motion-scenes.mjs';
 
 const sourceExtensions = new Set(['.css', '.html', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.svg']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -134,7 +136,8 @@ export async function publishVisualPackage(root, { receipt, root: packageRoot, m
   }
 }
 
-export async function publishReviewSnapshot(root, output, input, files, qa, visualPackage, { brief, motionSpec } = {}) {
+export async function publishReviewSnapshot(root, output, input, files, qa, visualPackage,
+  { brief, motionSpec, conceptSpec, assetsDoc } = {}) {
   await mkdir(root, { recursive: true });
   const path = join(await realpath(root), basename(output));
   const temp = await mkdtemp(join(root, '.pending-'));
@@ -144,40 +147,40 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
       if (digest(bytes) !== entry.sha256) throw new Error(`Review source changed during build: ${entry.path}`);
       const target = join(temp, entry.path);
       await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, bytes);
+      await writeFile(target, bytes, { flag: 'wx' });
     }
-    const screenshots = {};
-    for (const [key, file] of Object.entries(qa.screenshots)) {
-      const name = basename(file);
-      await cp(file, join(temp, name));
-      screenshots[key] = join(path, name);
-    }
-    const recordings = {};
-    for (const [key, file] of Object.entries(qa.recordings ?? {})) {
-      const name = basename(file);
-      await cp(file, join(temp, name));
-      recordings[key] = join(path, name);
-    }
-    if (visualPackage) await writeFile(join(temp, 'ASSETS.md'), visualPackage.manifest);
+    const publish = async (name, bytes) => {
+      await writeFile(join(temp, name), bytes, { flag: 'wx' });
+      return { path: join(path, name), sha256: digest(bytes) };
+    };
+    const media = async files => Object.fromEntries(await Promise.all(Object.entries(files ?? {}).map(
+      async ([key, file]) => [key, await publish(basename(file), await readFile(file))],
+    )));
+    const screenshotFiles = await media(qa.screenshots);
+    const recordingFiles = await media(qa.recordings);
+    const screenshots = Object.fromEntries(Object.entries(screenshotFiles).map(([key, file]) => [key, file.path]));
+    const recordings = Object.fromEntries(Object.entries(recordingFiles).map(([key, file]) => [key, file.path]));
+    const assets = visualPackage?.manifest ?? assetsDoc;
+    const assetManifest = assets && await publish('ASSETS.md', assets);
     const briefs = {};
     for (const [name, bytes] of Object.entries(brief ?? {})) {
-      await writeFile(join(temp, name), bytes);
-      briefs[name] = { path: join(path, name), sha256: digest(bytes) };
+      briefs[name] = await publish(name, bytes);
     }
-    const motionSpecFile = 'motion-scenes.json';
-    if (motionSpec) await writeFile(join(temp, motionSpecFile), motionSpec);
     const manifest = {
       build_path: qa.build_path,
       build_sha256: qa.build_sha256,
       qa_status: qa.qa_status,
+      ...(qa.git_sha && { git_sha: qa.git_sha }),
       files,
       screenshots,
       ...(Object.keys(recordings).length && { recordings }),
+      media: { screenshots: screenshotFiles, recordings: recordingFiles },
       ...(brief && { briefs }),
-      ...(motionSpec && { motion_spec: { path: join(path, motionSpecFile), sha256: digest(motionSpec) } }),
-      ...(visualPackage && {
-        package_manifest_path: join(path, 'ASSETS.md'),
-        package_manifest_sha256: visualPackage.receipt.manifest.sha256,
+      ...(motionSpec && { motion_spec: await publish('motion-scenes.json', motionSpec) }),
+      ...(conceptSpec && { concept_spec: await publish('concept-spec.json', conceptSpec) }),
+      ...(assetManifest && {
+        package_manifest_path: assetManifest.path,
+        package_manifest_sha256: assetManifest.sha256,
       }),
       reduced_motion: Object.fromEntries(qa.checks.map(check => [
         check.viewport, { ...check.reduced_motion, ...check.journey?.motion },
@@ -194,15 +197,89 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
       ...manifest,
     };
     const report = JSON.stringify({ ...qa, review_snapshot: snapshot }, null, 2) + '\n';
-    await writeFile(join(temp, 'qa.json'), report);
+    await writeFile(join(temp, 'qa.json'), report, { flag: 'wx' });
     await writeFile(join(temp, 'review.json'), JSON.stringify({
       ...manifest,
       qa_report_path: snapshot.qa_report_path,
       qa_report_sha256: digest(report),
-    }, null, 2) + '\n');
+    }, null, 2) + '\n', { flag: 'wx' });
     await rename(temp, path);
     return snapshot;
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
+}
+
+export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, buildHash } = {}) {
+  const directory = await realpath(dirname(file));
+  const { qa_report_sha256: reportHash, ...manifest } = JSON.parse(await readFile(file, 'utf8'));
+  const read = entry => readPackageFile(entry, directory);
+  const report = JSON.parse(await read({ path: manifest.qa_report_path, sha256: reportHash }));
+  const { path, manifest_path: manifestPath, ...published } = report.review_snapshot;
+  assert.equal(await realpath(path), directory, 'QA points to a different review directory');
+  assert.equal(await realpath(manifestPath), await realpath(file), 'QA points to a different review manifest');
+  assert.deepEqual(published, manifest, 'Review manifest differs from the published QA report');
+  assert.equal(manifest.qa_status, 'PASS', 'A passing QA report is required');
+  for (const field of ['qa_status', 'build_path', 'build_sha256', 'git_sha']) {
+    assert.equal(report[field], manifest[field], `QA and review differ on ${field}`);
+  }
+  const build = await readBuild(manifest.build_path);
+  assert.equal(snapshotDigest(build), manifest.build_sha256, 'Frozen build digest changed');
+  if (buildHash) assert.equal(manifest.build_sha256, buildHash, 'Build SHA-256 differs from the engineering card');
+  for (const entry of manifest.files) await read({ ...entry, path: join(directory, entry.path) });
+  for (const spec of [manifest.motion_spec, manifest.concept_spec].filter(Boolean)) await read(spec);
+  if (manifest.package_manifest_path) {
+    await read({ path: manifest.package_manifest_path, sha256: manifest.package_manifest_sha256 });
+  }
+  for (const type of ['screenshots', 'recordings']) {
+    const qaFiles = report[type] ?? {};
+    const publishedFiles = manifest[type] ?? {};
+    assert.deepEqual(Object.keys(publishedFiles).sort(), Object.keys(qaFiles).sort(), `Missing ${type} in review`);
+    for (const [key, file] of Object.entries(publishedFiles)) {
+      if (!manifest.media) {
+        // Historical snapshots have paths but no media digests.
+        await stat(file);
+        continue;
+      }
+      const entry = manifest.media[type][key];
+      assert.equal(entry?.path, file, `Missing media digest for ${key}`);
+      await read(entry);
+    }
+  }
+  const approved = briefDirectory && await readReviewBrief(briefDirectory);
+  for (const name of ['PRODUCT.md', 'DESIGN.md']) {
+    const entry = manifest.briefs?.[name];
+    if (entry || approved) {
+      const bytes = await read(entry);
+      if (approved) assert.ok(bytes.equals(approved[name]), `Published brief is stale: ${name}`);
+    }
+  }
+  if (gitRevision) {
+    assert.match(gitRevision, /^[0-9a-f]{40}$/);
+    assert.equal(manifest.git_sha, gitRevision, 'Git SHA differs from the approved candidate');
+    assert.ok(manifest.media && manifest.briefs && Object.keys(manifest.screenshots).length,
+      'Final review requires briefs and hashed media');
+    assert.notEqual(report.stage, 'concept-preview', 'A concept preview is not a production candidate');
+    assert.ok(report.checks.length && report.checks.every(check => check.status === 'PASS'),
+      'Every published viewport must pass');
+    if (manifest.motion_spec) {
+      const scenes = parseMotionSpec(await read(manifest.motion_spec));
+      for (const viewport of ['desktop', 'mobile']) {
+        const check = report.checks.find(check => check.viewport === viewport);
+        for (const { id, record, followUp } of scenes) {
+          const scene = check?.journey?.motion_scenes?.find(scene => scene.id === id);
+          assert.ok(scene, `Missing ${id} motion evidence on ${viewport}`);
+          const frames = [scene.normal.before, scene.normal.accent?.key, scene.normal.after, scene.reduce.before, scene.reduce.after];
+          if (record) {
+            const recording = scene.normal.recording;
+            assert.ok(manifest.recordings?.[recording?.clip] && recording.actions.length === 1 + followUp.length,
+              `Missing ${id} recording or return evidence on ${viewport}`);
+            frames.push(recording.filmstrip, ...recording.actions.slice(1).map(action => action.frame));
+          }
+          assert.ok(frames.every(key => manifest.screenshots[key]), `Missing ${id} frames on ${viewport}`);
+        }
+      }
+    }
+  }
+  return { manifest, build };
 }

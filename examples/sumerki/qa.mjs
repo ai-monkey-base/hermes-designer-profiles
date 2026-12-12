@@ -209,8 +209,11 @@ async function runJourney(browser, url, output, report, [viewport, width, height
   }
 }
 
-const { values } = parseArgs({ options: { 'brief-dir': { type: 'string' } } });
+const { values } = parseArgs({ options: { 'brief-dir': { type: 'string' }, 'git-revision': { type: 'string' } } });
 const brief = values['brief-dir'] ? await readReviewBrief(values['brief-dir']) : undefined;
+const gitRevision = values['git-revision'];
+assert.ok(!gitRevision || (brief && /^[0-9a-f]{40}$/.test(gitRevision)),
+  '--git-revision requires a full Git SHA and --brief-dir');
 const builds = join(workspace, '.studio', 'builds');
 await mkdir(builds, { recursive: true });
 const output = await mkdtemp(join(builds, 'sumerki-b-'));
@@ -225,6 +228,7 @@ const report = {
   stage: 'local-candidate',
   build_path: build,
   build_sha256: snapshotDigest(snapshot),
+  ...(gitRevision && { git_sha: gitRevision }),
   qa_status: 'FAIL',
   checks: [],
   screenshots: {},

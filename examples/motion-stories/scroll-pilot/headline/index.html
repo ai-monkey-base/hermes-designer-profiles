@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Свет по пути — проба заголовка</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>#headline > .split-parent { display: block !important; }</style>
+</head>
+<body>
+  <main>
+    <header class="pilot-intro" id="hero" data-phase="before">
+      <div id="headline"><h1>Свет по пути</h1></div>
+      <p class="lead">Три неторопливых выхода к реке. Каждый начинается там, где ещё горят окна.</p>
+      <a class="pilot-cta" href="#chapter-one" data-primary-action>Найти ближайший маршрут</a>
+    </header>
+    <div style="width:min(90%, 880px);margin:1rem auto">
+      <button type="button" id="replay" hidden>Повторить показ</button>
+      <button type="button" id="reset" hidden>Вернуть исходное состояние</button>
+      <h2 id="chapter-one" tabindex="-1">Фонари на набережной</h2>
+    </div>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

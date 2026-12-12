@@ -22,7 +22,7 @@ PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node "$pilot/qa.mjs" "$dest"
 
 ## Сравнение Lenis
 
-Обе версии запускают одну и ту же GSAP-сцену и дают те же главы, CTA и вложенный список. `?engine=gsap&scroll=native` — нативный скролл, `?engine=gsap&scroll=lenis` — Lenis на desktop с fine pointer и `no-preference`. На touch и в reduce остаётся нативный scroll. `?scroll=lenis` демонстрирует самостоятельный режим `autoRaf` без GSAP.
+Сравнение включает `?engine=native&scroll=native`, `?engine=gsap&scroll=native` и `?engine=gsap&scroll=lenis`. Во всех трёх совпадают главы, CTA и вложенный список. GSAP-ветки запускают один таймлайн. Lenis активируется на desktop с fine pointer и `no-preference`; на touch и в reduce браузер управляет прокруткой. `?scroll=lenis` демонстрирует самостоятельный режим `autoRaf`.
 
 После сборки выполните:
 
@@ -34,4 +34,26 @@ PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node "$pilot/qa-lenis.mjs" \
   "$dest" "$evidence_dir" "$pilot/lenis-scenes.json" > "$evidence_dir/lenis-controls.json"
 ```
 
-Первая команда записывает wheel на desktop, touch-swipe на mobile, обратный жест и normal/reduce. Вторая проверяет якорь с фокусом, PageDown, вложенный список, возврат к Chromium-вкладке с `frozen → active`, переключение media и оба жизненных цикла Lenis. Для обеих сцен она также проверяет, что после одного жеста и остановки прокрутки заголовок и длительность целиком видны ниже плашки, и сохраняет PNG устойчивого состояния и стартового CTA на mobile. Эмуляция в Chromium служит доказательством маршрута ввода. Ощущение инерции и плавность оценивают отдельно на целевых устройствах.
+Первая команда записывает wheel на desktop, touch-swipe на mobile и обратный жест. Отдельные кадры показывают normal и reduce. Вторая проверяет якорь с фокусом, PageDown, вложенный список, возврат к Chromium-вкладке с `frozen → active`, переключение media и запросы зависимостей. Для каждой сцены она проверяет, что после одного жеста и остановки прокрутки заголовок и длительность целиком видны ниже плашки. В исходном кандидате остаётся нативная ветка, которая достигает того же содержательного акцента одним вводом и обходится без загрузки библиотек. Эмуляция в Chromium подтверждает маршрут ввода.
+
+## Сравнение заголовка с React Bits
+
+Изолированный [hero](headline/index.html) использует одинаковый заголовок, описание и CTA в `?title=plain` и `?title=split`. В пробе Split Text запускается по «Повторить показ». Кнопка возврата восстанавливает исходное состояние и фокус. При reduced motion остаётся цельный заголовок. Зафиксирован [исходник реестра](https://raw.githubusercontent.com/DavidHDev/react-bits/c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3/public/r/SplitText-JS-CSS.json) и [лицензия для приложения](https://raw.githubusercontent.com/DavidHDev/react-bits/c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3/LICENSE.md).
+
+```sh
+pilot="$PWD/examples/motion-stories/scroll-pilot"
+vendor="$pilot/node_modules/.cache/react-bits"
+react_bits="https://raw.githubusercontent.com/DavidHDev/react-bits/c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3"
+headline_dist=$(mktemp -d "${TMPDIR:-/tmp}/studio-headline.XXXXXX")
+headline_qa=$(mktemp -d "${TMPDIR:-/tmp}/studio-headline-qa.XXXXXX")
+npm --prefix "$pilot" ci --ignore-scripts &&
+mkdir -p "$vendor" &&
+curl -fsSL "$react_bits/public/r/SplitText-JS-CSS.json" -o "$vendor/item.json" &&
+jq -j '.files[0].content' "$vendor/item.json" > "$vendor/SplitText.jsx" &&
+test "$(shasum -a 256 "$vendor/SplitText.jsx" | cut -d ' ' -f 1)" = f3b9433ce28aa703f4ea6c4e7a7d023aa91de3f4b21002fc99477ea095c932b1 &&
+./node_modules/.bin/vite build "$pilot/headline" --base ./ --outDir "$headline_dist" &&
+curl -fsSL "$react_bits/LICENSE.md" -o "$headline_dist/REACT-BITS-LICENSE.md" &&
+PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node "$pilot/headline/qa.mjs" "$headline_dist" "$headline_qa" > "$headline_qa/qa.json"
+```
+
+Проверка записывает клавиатуру и эмулированное касание в normal и reduce, выделяет кадр акцента, проверяет возврат и переход по CTA. Обычный заголовок сохранён в кандидате, поскольку разбиение букв не помогает найти ближайший маршрут.

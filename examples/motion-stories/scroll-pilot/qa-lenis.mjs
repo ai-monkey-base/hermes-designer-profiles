@@ -24,13 +24,18 @@ const state = page => page.locator('#atlas').evaluate(atlas => ({
 const errors = [];
 const reports = [];
 const chapterClearance = [];
+const variants = [
+  { engine: 'native', driver: 'native' },
+  { engine: 'gsap', driver: 'native' },
+  { engine: 'gsap', driver: 'lenis' },
+];
 
 async function waitMotion(page, driver, timeline) {
   await page.waitForFunction(({ driver, timeline }) => {
     const atlas = document.querySelector('#atlas');
     const activeScroll = atlas.dataset.scrollDriver ?? 'native';
     const activeTimeline = atlas.dataset.engine ?? 'native';
-    return activeScroll === driver && activeTimeline === timeline &&
+    return atlas.hasAttribute('data-runtime-ready') && activeScroll === driver && activeTimeline === timeline &&
       atlas.querySelectorAll(':scope > .pin-spacer').length === (timeline === 'gsap' ? 1 : 0);
   }, { driver, timeline });
 }
@@ -87,8 +92,10 @@ try {
       }
       for (const scene of scenes) {
         await page.goto(new URL(scene.path, preview.url).href);
-        const driver = !hasTouch && scene.id === 'scroll-lenis' ? 'lenis' : 'native';
-        await waitMotion(page, driver, 'gsap');
+        const params = new URL(scene.path, preview.url).searchParams;
+        const driver = !hasTouch && params.get('scroll') === 'lenis' ? 'lenis' : 'native';
+        const engine = params.get('engine');
+        await waitMotion(page, driver, engine);
         await settledPosition(page);
         assert.equal((await chapterBounds(page)).chapter, 'one');
         const input = async ({ action, mobileAction }) => {
@@ -117,20 +124,29 @@ try {
         await settledPosition(page);
         const reversed = await chapterBounds(page);
         assert.equal(reversed.chapter, 'one');
-        chapterClearance.push({ id: scene.id, driver, input: forward.type, png, ...measured,
+        chapterClearance.push({ id: scene.id, engine, driver, input: forward.type, png, ...measured,
           forward, reversal: { action: reverse, chapter: reversed.chapter, scrollY: reversed.y } });
       }
       await context.close();
     }
   }
   let content;
-  for (const driver of ['native', 'lenis']) {
+  for (const { driver, engine } of variants) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(new URL(`?engine=gsap&scroll=${driver}`, preview.url).href);
-    await waitMotion(page, driver, 'gsap');
+    const scripts = new Set();
+    page.on('request', request => {
+      if (request.resourceType() === 'script') scripts.add(new URL(request.url()).pathname);
+    });
+    await page.goto(new URL(`?engine=${engine}&scroll=${driver}`, preview.url).href);
+    await waitMotion(page, driver, engine);
+    const libraryChunks = [...scripts].filter(path => /\/(?:gsap|ScrollTrigger|smooth-scroll)-/.test(path));
+    assert.equal(libraryChunks.some(path => /\/(?:gsap|ScrollTrigger)-/.test(path)), engine === 'gsap',
+      'GSAP must only be requested by GSAP branches');
+    assert.equal(libraryChunks.some(path => /\/smooth-scroll-/.test(path)), driver === 'lenis',
+      'Lenis must only be requested by the Lenis branch');
     content ??= await caption(page);
     assert.deepEqual(await caption(page), content, 'Both versions must use the same headline, CTA and chapter titles');
 
@@ -168,7 +184,7 @@ try {
     } finally {
       await cdp.detach();
     }
-    await waitMotion(page, driver, 'gsap');
+    await waitMotion(page, driver, engine);
     assert.equal(await page.evaluate(() => location.hash), '#chapter-one');
     await page.mouse.move(1100, 400);
     const beforeReverse = await settledPosition(page);
@@ -182,9 +198,10 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('lenis')), false);
     const reduced = await state(page);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await waitMotion(page, driver, 'gsap');
+    await waitMotion(page, driver, engine);
     const remount = await state(page);
-    reports.push({ driver, anchor, pageDown, beforeReverse, resumed_after_frozen_page: true, nested_document_unchanged: true, reduced, remount });
+    reports.push({ engine, driver, library_chunks: libraryChunks, anchor, pageDown, beforeReverse,
+      resumed_after_frozen_page: true, nested_document_unchanged: true, reduced, remount });
     await context.close();
   }
   const standalone = await browser.newPage({ viewport: { width: 1440, height: 900 } });

@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -12,6 +14,10 @@ const mimeTypes = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+  '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary',
 };
 
 export async function buildFiles(directory, root = directory) {
@@ -28,6 +34,16 @@ export async function buildFiles(directory, root = directory) {
 export async function readBuild(directory) {
   const files = await buildFiles(directory);
   return new Map(await Promise.all(files.map(async file => [file, await readFile(join(directory, file))])));
+}
+
+export function snapshotDigest(snapshot) {
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const entries = Array.from(snapshot, ([file, bytes]) => [file, digest(bytes)]);
+  return digest(JSON.stringify(entries));
+}
+
+export async function buildDigest(directory) {
+  return snapshotDigest(await readBuild(directory));
 }
 
 export async function startPreview(directory, port = 0, snapshot) {
@@ -64,11 +80,40 @@ export async function startPreview(directory, port = 0, snapshot) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const directory = process.argv[2];
-  if (!directory) throw new Error('Usage: npm run preview -- <build-directory> [port]');
-  const preview = await startPreview(directory, process.argv[3] ? Number(process.argv[3]) : 0);
+async function main() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    review: { type: 'string' }, 'brief-dir': { type: 'string' }, 'git-revision': { type: 'string' },
+    'build-sha256': { type: 'string' }, verify: { type: 'boolean' },
+  } });
+  let [directory, port = '0'] = positionals;
+  let snapshot;
+  if (values.review) {
+    if (positionals.length > 1 || (values.verify &&
+        (!values['brief-dir'] || !values['git-revision'] || !values['build-sha256']))) {
+      throw new Error('--review accepts an optional port. --verify requires --brief-dir, --git-revision and --build-sha256');
+    }
+    port = positionals[0] ?? '0';
+    const { verifyReviewSnapshot } = await import('./review-snapshot.mjs');
+    const verified = await verifyReviewSnapshot(values.review, {
+      briefDirectory: values['brief-dir'], gitRevision: values['git-revision'], buildHash: values['build-sha256'],
+    });
+    process.stderr.write(`Verified ${verified.manifest.build_sha256}\n`);
+    if (values.verify) return;
+    directory = verified.manifest.build_path;
+    snapshot = verified.build;
+  } else if (!directory || positionals.length > 2 || Object.keys(values).length) {
+    throw new Error('Usage: npm run preview -- <build-directory> [port] or --review <review.json> [port]');
+  }
+  const preview = await startPreview(directory, Number(port), snapshot);
   process.stdout.write(`${preview.url}\n`);
   process.once('SIGINT', () => void preview.close());
   process.once('SIGTERM', () => void preview.close());
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // Let this module finish evaluating before the verifier imports its build helpers.
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
 }

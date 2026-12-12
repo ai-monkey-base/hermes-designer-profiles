@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -11,8 +11,9 @@ import { readBuild, startPreview } from '../../../qa/preview.mjs';
 import { publishReviewSnapshot, readReviewBrief, resolveReviewSourcesRoot } from '../../../qa/review-snapshot.mjs';
 import { buildDigest } from '../../../qa/run.mjs';
 
-const [input, label = 'p2-fastening'] = process.argv.slice(2);
+const [input, label = 'p2-fastening', gitSha] = process.argv.slice(2);
 assert.ok(input && /^[\w-]+$/.test(label), 'Pass a Vite build and a short run label');
+assert.ok(!gitSha || /^[0-9a-f]{40}$/.test(gitSha), 'Pass a full Git SHA for the candidate');
 const example = fileURLToPath(new URL('.', import.meta.url));
 const builds = resolve('.studio/builds');
 await mkdir(builds, { recursive: true });
@@ -22,6 +23,7 @@ await cp(resolve(input), build, { recursive: true });
 const snapshot = await readBuild(build);
 const build_sha256 = await buildDigest(build);
 const result = { build_path: build, build_sha256, qa_status: 'FAIL', qa_report: join(output, 'qa.json'), checks: [], screenshots: {}, recordings: {} };
+if (gitSha) result.git_sha = gitSha;
 const viewports = [['desktop', 1440, 900], ['mobile', 390, 844]];
 const stages = ['overview', 'detail', 'layers'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -110,6 +112,75 @@ async function staticRun(browser, viewport, noWebGL = false) {
       stages.map(stage => `${stage}.webp`).sort());
     assert.deepEqual(errors, []);
     return { captions, resources: traffic, no_webgl: noWebGL };
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkLighting(browser, viewport) {
+  const [name, width] = viewport;
+  const mobile = name === 'mobile';
+  const { page, context, errors } = await recordPage(browser, viewport, 'reduce', { noWebGL: mobile });
+  try {
+    await page.goto(new URL('/?study=lighting', preview.url).href);
+    const lighting = async mode => {
+      const button = page.locator(`[data-light="${mode}"]`);
+      await (mobile ? button.tap() : button.press('Enter'));
+      assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    };
+    const poster = page.locator('#story-poster');
+    const presets = {};
+    for (const mode of ['diffuse', 'raking']) {
+      await lighting(mode);
+      const image = await poster.evaluate(async (img, mobile) => {
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const luminance = (x, y) => {
+          const [red, green, blue] = ctx.getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data;
+          return Number((red * .2126 + green * .7152 + blue * .0722).toFixed(1));
+        };
+        // Compare the face and the visible right edge of the second tile on both crops.
+        return { source: img.currentSrc, size: [canvas.width, canvas.height], fit: getComputedStyle(img).objectFit,
+          face: luminance(.56, .34), edge: luminance(mobile ? .670 : .656, .36), alt: img.alt };
+      }, mobile);
+      assert.ok(image.source.endsWith(mode === 'diffuse' && !mobile
+        ? '/overview.webp' : `/light-${mode}${mobile ? '-mobile' : ''}.webp`));
+      assert.deepEqual(image.size, mobile ? [594, 361] : [900, 501]);
+      assert.equal(image.fit, 'contain');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      const frame = `${name}-light-${mode}`;
+      await capture(page.locator('#study'), frame);
+      presets[mode] = { ...image, frame };
+    }
+    assert.ok(presets.diffuse.face - presets.raking.face > 35, 'Raking light must leave the face visibly darker');
+    assert.ok(presets.raking.edge - presets.raking.face > 25, 'Raking light must reveal the tile edge');
+    const open = page.getByRole('button', { name: 'Открыть 3D' });
+    await (mobile ? open.tap() : open.press('Enter'));
+    if (mobile) {
+      assert.match(await page.locator('#story-status').textContent(), /3D недоступно/);
+      assert.equal(await page.locator('canvas').count(), 0);
+      assert.ok(await poster.isVisible());
+      assert.equal(await poster.evaluate(img => img.currentSrc), presets.raking.source);
+    } else {
+      const canvas = page.locator('#study[data-renderer="webgl"] canvas');
+      const first = await capture(canvas, 'desktop-light-raking-live');
+      await lighting('diffuse');
+      assert.notEqual(await capture(canvas, 'desktop-light-diffuse-live'), first);
+      await lighting('raking');
+      assert.equal(await capture(canvas, 'desktop-light-raking-return'), first, 'Light switch must restore the same view');
+      const close = page.getByRole('button', { name: 'Вернуться к схеме' });
+      await close.press('Enter');
+      await poster.waitFor({ state: 'visible' });
+      await poster.evaluate(img => img.decode());
+      assert.equal(await poster.evaluate(img => img.currentSrc), presets.raking.source);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'story-toggle');
+    }
+    assert.deepEqual(errors, []);
+    return { presets, input: mobile ? 'tap' : 'Enter', without_webgl: mobile, restored_light: 'raking' };
   } finally {
     await context.close();
   }
@@ -314,6 +385,8 @@ try {
         reduced_motion: await liveRun(browser, viewport, 'reduce', staticA.captions), status: 'PASS' });
     }
     result.without_webgl = await staticRun(browser, viewports[1], true);
+    result.lighting = {};
+    for (const viewport of viewports) result.lighting[viewport[0]] = await checkLighting(browser, viewport);
     result.context_loss = await checkContextLoss(browser);
     result.reduced_interruption = await checkReducedInterruption(browser);
     const { page, context, errors } = await recordPage(browser, ['narrow', 320, 740], 'reduce', { javaScriptEnabled: false });
@@ -342,7 +415,7 @@ try {
   const files = Array.from(await readBuild(reviewInput), ([path, bytes]) => ({ path, sha256: sha256(bytes) }));
   result.qa_status = 'PASS';
   result.review_snapshot = await publishReviewSnapshot(await resolveReviewSourcesRoot(process.cwd()), output, reviewInput,
-    files, result, undefined, { brief: await readReviewBrief(example) });
+    files, result, undefined, { brief: await readReviewBrief(example), assetsDoc: await readFile(join(example, 'ASSETS.md')) });
 } catch (error) {
   result.qa_status = 'FAIL';
   result.error = error.stack;

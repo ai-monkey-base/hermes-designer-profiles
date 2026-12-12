@@ -31,7 +31,7 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 57012cb2b644fd2d801282c7868a669b4cf8e48d7820882dffdaa3b4522b8842
+      SKILL.md: 50f1887f5aeead458c05f90068f50686ed6149061b79a11be95bd3cefba7e1dd
   visual-qa:
     role: design-critic
     activation: kanban-skill
@@ -43,7 +43,7 @@ skills:
     activation: kanban-skill
     source: profiles/visual-designer/skills/asset-production
     files:
-      SKILL.md: 549dca068681c916016d143e5b077adb518a44f84321f97a48e8692f9fa31838
+      SKILL.md: de9a422d11b4317d42a5c7fc420132ea0c9a84678696c62430345cde97d1470a
       MATERIAL_STUDY.md: 89a4cb0f476dee81f276534e5ec724f45d76b2221189f229770934e2a1ab82f3
   hallmark-hermes:
     role: design-director
@@ -258,14 +258,14 @@ skills:
     source: profiles/design-director/skills/motion-art-direction
     files:
       SKILL.md: 2513df67769962bce7e22d5ffdfabd65688969d8d5b71a7a0637f9eeb762e92f
-      CONCEPT_REVIEW.md: 830a21b370bb5feed0e84dbd5f654b349ca17fa9b2e06b6c2c3ac7bb79b7a8f3
+      CONCEPT_REVIEW.md: 58b7e5758ac43030df24ff518b169fb1b7e60ab21275cd0de4d70345ac548e34
       INTERACTIVE.md: 23f4a413b0b0d129e95446885d0353d5f86fb46fd1d22e673748bf8f24ab720f
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/motion-effect-adoption
     files:
-      SKILL.md: a0f8c9d335ed803189105a1ac716a687168a721ffba98ca28ae46e3350effbcc
+      SKILL.md: 501e55ef840d0a3ab9dc5cc4aa3e5e0e2d8c2a388d7d15e58525437f861ac68a
       TOOLING.md: 71d7afc5f5384843c6eeb16a2eb9aacab18b926e61a071c713d7f716e8d6e766
       3D_NARRATIVE.md: 3932b1c192f38b8958839cb902c31aba9b64aa07d1d95afd4db6447f8c748f49
   gsap-scrolltrigger:

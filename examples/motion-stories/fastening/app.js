@@ -31,15 +31,26 @@ const note = document.querySelector('#story-note');
 const status = document.querySelector('#story-status');
 const toggle = document.querySelector('#story-toggle');
 const buttons = [...document.querySelectorAll('[data-cue]')];
+const lightControls = document.querySelector('#study-lighting');
+const lightingStudy = params.get('study') === 'lighting';
+const mobilePoster = matchMedia('(max-width: 720px)');
+const lightLabels = {
+  diffuse: 'Ровный свет. Лицевая поверхность и швы читаются по всей панели.',
+  raking: 'Боковой свет. Торец светлее лицевой поверхности, видна глубина облицовки.',
+};
 let stage = 'overview';
+let lighting = 'diffuse';
 let scene;
 let loading = false;
 let profile;
 
 function showPoster() {
   const { alt } = stages[stage];
-  poster.alt = alt;
-  const source = new URL(`${stage}.webp`, posterBase).href;
+  const compareLight = lightingStudy && stage === 'overview';
+  poster.alt = compareLight ? `${alt}. ${lightLabels[lighting]}` : alt;
+  const name = compareLight && (lighting !== 'diffuse' || mobilePoster.matches)
+    ? `light-${lighting}${mobilePoster.matches ? '-mobile' : ''}` : stage;
+  const source = new URL(`${name}.webp`, posterBase).href;
   if (poster.src !== source) poster.src = source;
 }
 
@@ -49,6 +60,8 @@ function choose(next, animate = true) {
   story.dataset.stage = stage;
   title.textContent = heading;
   note.textContent = description;
+  lightControls.hidden = !lightingStudy || stage !== 'overview';
+  if (!lightControls.hidden) note.textContent = lightLabels[lighting];
   for (const button of buttons) {
     if (button.dataset.cue === stage) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
@@ -57,6 +70,7 @@ function choose(next, animate = true) {
     profile?.cue(stage, animate);
     scene.frameView(camera);
     scene.separate(stage === 'layers', animate);
+    if (lightingStudy) scene.setLighting(stage === 'overview' ? lighting : 'diffuse');
   } else showPoster();
 }
 
@@ -103,6 +117,16 @@ async function open3D() {
 for (const button of buttons) button.addEventListener('click', () => {
   if (stage !== button.dataset.cue) choose(button.dataset.cue);
 });
+if (lightingStudy) {
+  const controls = [...lightControls.querySelectorAll('button')];
+  for (const button of controls) button.addEventListener('click', () => {
+    lighting = button.dataset.light;
+    for (const option of controls) option.setAttribute('aria-pressed', String(option === button));
+    choose(stage, false);
+  });
+  mobilePoster.addEventListener('change', () => { if (!scene) showPoster(); });
+  choose(stage, false);
+}
 document.querySelector('#story-cues').hidden = false;
 if (params.get('view') !== 'static') {
   toggle.hidden = false;

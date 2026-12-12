@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { readBuild, startPreview } from '../../../qa/preview.mjs';
 
-const [build, output] = process.argv.slice(2);
+const [build, output, study] = process.argv.slice(2);
 assert.ok(build && output, 'Pass the Vite build and a poster output directory');
 const scratch = await mkdtemp(join(tmpdir(), 'fastening-posters-'));
 const exec = promisify(execFile);
@@ -16,16 +16,27 @@ try {
   const browser = await chromium.launch();
   try {
     await mkdir(output, { recursive: true });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    await page.goto(preview.url);
-    await page.addStyleTag({ content: '#viewport {width:900px; height:500px; min-height:0}' });
-    await page.getByRole('button', { name: 'Открыть 3D' }).press('Enter');
-    const canvas = page.locator('#study[data-renderer="webgl"] canvas');
-    for (const stage of ['overview', 'detail', 'layers']) {
-      await page.locator(`[data-cue="${stage}"]`).press('Enter');
-      const png = join(scratch, `${stage}.png`);
-      await canvas.screenshot({ path: png });
-      await exec('cwebp', ['-quiet', '-q', '87', png, '-o', join(output, `${stage}.webp`)]);
+    const lighting = study === 'lighting';
+    const captures = lighting
+      ? [['', 1440, 900, 500], ['-mobile', 390, 594, 360]]
+      : [['', 1440, 900, 500]];
+    for (const [suffix, viewportWidth, width, height] of captures) {
+      const page = await browser.newPage({ viewport: { width: viewportWidth, height: 900 }, reducedMotion: 'reduce' });
+      await page.goto(new URL(lighting ? '?study=lighting' : '/', preview.url).href);
+      await page.addStyleTag({ content: `#study #viewport {width:${width}px; height:${height}px; min-height:0}` });
+      await page.getByRole('button', { name: 'Открыть 3D' }).press('Enter');
+      const canvas = page.locator('#study[data-renderer="webgl"] canvas');
+      const shots = lighting ? ['diffuse', 'raking'] : ['overview', 'detail', 'layers'];
+      for (const shot of shots) {
+        await page.locator(lighting ? `[data-light="${shot}"]` : `[data-cue="${shot}"]`).press('Enter');
+        const name = lighting
+          ? shot === 'diffuse' && !suffix ? 'overview' : `light-${shot}${suffix}`
+          : shot;
+        const png = join(scratch, `${name}.png`);
+        await canvas.screenshot({ path: png });
+        await exec('cwebp', ['-quiet', '-q', '87', png, '-o', join(output, `${name}.webp`)]);
+      }
+      await page.close();
     }
   } finally {
     await browser.close();

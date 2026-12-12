@@ -237,7 +237,9 @@ async function inspectScene(browser, result, output, scene, viewport, preference
         const start = performance.now();
         const input = await trigger(page, hasTouch && step.mobileAction ? step.mobileAction : step.action, hasTouch);
         await waitForState(page, step.expect, 'Follow-up state was never visible');
-        observations.push({ input, expect: step.expect, elapsed_ms: Math.round(performance.now() - start) });
+        const elapsed = Math.round(performance.now() - start);
+        const frame = await save(`follow-up-${observations.length}`);
+        observations.push({ input, expect: step.expect, elapsed_ms: elapsed, frame });
       }
       await page.waitForTimeout(350);
       assert.deepEqual(errors, [], 'Browser errors or unexpected network requests');

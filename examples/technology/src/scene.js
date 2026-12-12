@@ -158,6 +158,13 @@ export function mountScene(viewport, canvas, context, onLost, { materialStudy = 
   }
 
   return {
+    setLighting(mode) {
+      sky.intensity = mode === 'raking' ? .55 : 2.15;
+      key.intensity = mode === 'raking' ? 3.2 : 2.15;
+      key.position.set(...(mode === 'raking' ? [6, 2, -.8] : [4, 7, 5]));
+      fill.intensity = mode === 'raking' ? .35 : .9;
+      render();
+    },
     setFinish(finish) {
       for (const color of terracotta) {
         const material = materials.get(color);

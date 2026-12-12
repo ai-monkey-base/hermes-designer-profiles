@@ -46,15 +46,7 @@
 | **7, 12** | Для возврата в исходный чат использовать действующий подписочный маршрут Kanban. У Hermes хранятся отдельно привязка задачи к сессии и подписка на доставку. Проверять `notify-list`, а для истории попыток использовать `show --json`, `runs --json`, `diagnostics --json`. Для `ready` без worker штатный `dispatch --dry-run --json` показывает часть причин пропуска и не запускает worker. [Подписки и режимы доставки](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/features/kanban.md#delivery-modes) · [CLI Kanban](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/features/kanban.md#cli-reference). | Операторские команды запускать тем же Hermes и Home с явным `--board studio-design`. В пилоте подтвердить, что рабочий результат приходит в исходный Desktop-чат и относится к актуальному хешу. Повторное уведомление не должно повторно выдавать карточку. Для задержки сверять события, идентификатор попытки и gateway: dry-run без причин не подтверждает, что следующий запуск успешен. |
 | **5, 12, 13** — при отдельной потребности | Штатный same-card review в Hermes умеет передать карточку через `kanban_request_review` и вернуть её автору через `kanban_request_changes`. Плагин **Hermes Workflows** от Jacob Hausler, уже указанный в спецификации Studio, даёт отдельный DAG, gate/release, `dry_run` и повтор узлов по fingerprint. [Review в Hermes](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/features/kanban.md#how-workers-interact-with-the-board) · [Pinned Hermes Workflows 1.4.13](https://raw.githubusercontent.com/jacobhausler/hermes-workflows/9d84714f00b7afd7fb69fdecc96139b956a6f37f/README.md) · [Спецификация Studio](PROFILE_SPECIFICATION.md#плагины-hermes). | Пилот сохранить на текущих независимых карточках. Same-card review рассматривать для локального цикла правок, если нужно уменьшить число handoff. Workflow runner имеет собственные запуски и состояние. Для него основанием служит повторяемый провал штатных зависимостей, которому реально помогает resume. Observer hooks уровня Hermes полезны при повторяющемся инциденте и дают `task_id`, board и `run_id` после записи события. Их результат не служит запретом публикации. [События Kanban](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/features/hooks.md#kanban-lifecycle-observers). |
 
-При зависании пункта 12 сначала собрать вывод штатных команд. Вместо `t_example` подставить ID нужной карточки и использовать launcher рабочего Hermes Home.
-
-```sh
-studio_task=t_example
-hermes kanban --board studio-design show "$studio_task" --json
-hermes kanban --board studio-design runs "$studio_task" --json
-hermes kanban --board studio-design diagnostics --json
-hermes kanban --board studio-design dispatch --dry-run --json
-```
+При зависании пункта 12 собрать события, попытки, состояние gateway и доски по [инструкции диагностики и восстановления](STUDIO_KANBAN_RECOVERY.md).
 
 ### Интервью, референсы и обратная связь по A/B
 
