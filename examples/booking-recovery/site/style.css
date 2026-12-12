@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #24281e;
+  background: #f3f0e5;
+  --accent: #354f36;
+  --rule: #a7aa98;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { width: min(45rem, calc(100% - 2rem)); margin: clamp(1.5rem, 8vh, 5rem) auto; }
+header { margin-bottom: 1.5rem; }
+.brand { color: var(--accent); font-weight: 700; }
+h1 { margin: 0.3rem 0; font: 700 clamp(2.15rem, 6vw, 4rem)/1.07 Georgia, serif; }
+h2 { margin: 0 0 1rem; font-size: 1.35rem; }
+.muted { color: #4a5143; margin: 0.5rem 0 0; }
+.card { background: #fffcf4; border: 1px solid var(--rule); border-radius: 0.75rem; padding: clamp(1rem, 4vw, 2rem); }
+label, legend, dt { font-weight: 650; }
+select, button { min-height: 2.75rem; font: inherit; }
+select { display: block; width: min(100%, 20rem); padding: 0.4rem; margin-top: 0.4rem; color: inherit; background: #fff; border: 1px solid var(--rule); }
+fieldset { margin: 1.25rem 0; padding: 0; border: 0; min-width: 0; }
+.slots { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.slots label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 0.7rem; border: 1px solid var(--rule); border-radius: 0.35rem; }
+.slots label:has(:checked) { border-color: var(--accent); background: #e7eddb; }
+.slots label:has(:disabled) { color: #53594d; background: #eae8df; }
+input { accent-color: var(--accent); }
+button { cursor: pointer; border: 1px solid var(--accent); border-radius: 0.35rem; padding: 0.55rem 0.9rem; font-weight: 700; background: var(--accent); color: #fff; }
+.secondary { color: var(--accent); background: transparent; }
+button:focus-visible, select:focus-visible, input:focus-visible, h2:focus, .notice:focus { outline: 3px solid #135b84; outline-offset: 3px; }
+.notice { margin-block: 0 1rem; padding: 0.7rem; border-inline-start: 4px solid #9a462c; background: #f9e9dc; }
+dl { display: grid; gap: 0.6rem; }
+dl div { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr; gap: 0.6rem; border-bottom: 1px solid var(--rule); padding-bottom: 0.55rem; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+@media (max-width: 29rem) {
+  .actions { display: grid; }
+  dl div { grid-template-columns: minmax(6rem, 1fr) 1.45fr; }
+}

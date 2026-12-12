@@ -118,6 +118,10 @@ mcp_servers:
 
 Экспорт сохраняет выбранное направление. Чтобы снять ограничения дизайн-сеанса, отдельным сообщением попросите завершить его. Для отключения расширения используйте `hermes -p design-director plugins disable design-discovery`.
 
+### Панель вопросов в Desktop
+
+Для 2–3 независимых продуктовых уточнений в активном чате директора можно использовать `clarify`. В провалидированном Desktop `v1.0.0` рабочий gateway записал чат как `source=local`, `created_source=desktop`. Инструмент стал доступен после добавления `clarify` в существующий список `platform_toolsets.cli` рабочего директора. Запись только в `platform_toolsets.desktop` панель в этом чате не открыла. При разовой пробе добавьте один элемент к действующему списку и затем верните исходное значение. В режиме ожидания владельца сохраняйте открытые вопросы и используйте обычное сообщение или `needs_input`. Утверждение брифа на показ и выбор визуала запрашивайте отдельно. [Проверка P2](docs/STUDIO_P2_ACCEPTANCE.md).
+
 ### Advanced Delegation
 
 Установите `hermes -p design-director plugins install advanced-delegation --ref 610da681bc9d1ce86b7ce600ace33d3e614d09c9` и включите расширение. Пропишите только нужные профили в `delegation.backends.profile_routes.profiles` и выберите `profile_routes` в `delegation.backend`. Для разовой проверки откройте `hermes -p design-director chat --toolsets delegation` и попросите передать короткое сравнение концепций разрешённому профилю. `hermes -p design-director delegation config --show` показывает эффективный маршрут. [Документация расширения](https://github.com/NousResearch/hermes-official-plugins/tree/610da681bc9d1ce86b7ce600ace33d3e614d09c9/advanced-delegation)

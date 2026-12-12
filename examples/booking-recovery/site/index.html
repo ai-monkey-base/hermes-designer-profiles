@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бронь верстака · Тёплый шов</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./booking.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">Мастерская «Тёплый шов»</p>
+      <h1>Бронь верстака</h1>
+      <p class="muted">45 минут за отдельным верстаком. Демо без оплаты.</p>
+    </header>
+    <section class="card" id="selection" aria-labelledby="selection-title">
+      <h2 id="selection-title" tabindex="-1">Выберите время</h2>
+      <p class="notice" id="notice" tabindex="-1" hidden></p>
+      <form id="selection-form">
+        <label for="day">День</label>
+        <select id="day">
+          <option value="17">Четверг, 17 декабря</option>
+          <option value="18">Пятница, 18 декабря</option>
+        </select>
+        <fieldset>
+          <legend>Время начала, МСК</legend>
+          <div class="slots">
+            <label><input type="radio" name="time" value="10:30" required><span>10:30 <small hidden>Занято</small></span></label>
+            <label><input type="radio" name="time" value="12:00"><span>12:00 <small hidden>Занято</small></span></label>
+            <label><input type="radio" name="time" value="14:15"><span>14:15 <small hidden>Занято</small></span></label>
+          </div>
+        </fieldset>
+        <button type="submit">Проверить бронь</button>
+      </form>
+    </section>
+    <section class="card" id="review" aria-labelledby="review-title" hidden>
+      <h2 id="review-title" tabindex="-1">Проверьте бронь</h2>
+      <dl>
+        <div><dt>День</dt><dd id="review-day"></dd></div>
+        <div><dt>Начало</dt><dd><span id="review-time"></span> МСК</dd></div>
+        <div><dt>Длительность</dt><dd>45 минут</dd></div>
+        <div><dt>Место</dt><dd>Учебная улица, 4</dd></div>
+      </dl>
+      <div class="actions">
+        <button type="button" class="secondary" id="change">Изменить время</button>
+        <button type="button" id="confirm">Подтвердить бронь</button>
+      </div>
+    </section>
+    <section class="card" id="done" aria-labelledby="done-title" hidden>
+      <h2 id="done-title" tabindex="-1">Демо-бронь подтверждена</h2>
+      <p id="receipt"></p>
+      <p class="muted">45 минут · Учебная улица, 4</p>
+    </section>
+  </main>
+</body>
+</html>
