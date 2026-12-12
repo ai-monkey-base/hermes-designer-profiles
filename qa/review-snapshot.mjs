@@ -4,6 +4,8 @@ import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeF
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { buildFiles, readBuild, snapshotDigest } from './preview.mjs';
 import { parseMotionSpec } from './motion-scenes.mjs';
+import { verifyBuildProof } from './build-provenance.mjs';
+import { verifyReviewCoverage } from './review-coverage.mjs';
 
 const sourceExtensions = new Set(['.css', '.html', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.svg']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -170,7 +172,8 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
       build_path: qa.build_path,
       build_sha256: qa.build_sha256,
       qa_status: qa.qa_status,
-      ...(qa.git_sha && { git_sha: qa.git_sha }),
+      ...(qa.git_sha && { git_sha: qa.git_sha, ...(qa.build_proof && { build_proof: qa.build_proof }) }),
+      ...(qa.review_coverage && { review_coverage: qa.review_coverage }),
       files,
       screenshots,
       ...(Object.keys(recordings).length && { recordings }),
@@ -210,7 +213,7 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
   }
 }
 
-export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, buildHash } = {}) {
+export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, buildHash, sourceCheckout = process.cwd() } = {}) {
   const directory = await realpath(dirname(file));
   const { qa_report_sha256: reportHash, ...manifest } = JSON.parse(await readFile(file, 'utf8'));
   const read = entry => readPackageFile(entry, directory);
@@ -257,6 +260,10 @@ export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, 
   if (gitRevision) {
     assert.match(gitRevision, /^[0-9a-f]{40}$/);
     assert.equal(manifest.git_sha, gitRevision, 'Git SHA differs from the approved candidate');
+    assert.deepEqual(report.build_proof, manifest.build_proof, 'QA and review differ on build provenance');
+    await verifyBuildProof(manifest.build_proof, gitRevision, buildHash ?? manifest.build_sha256, sourceCheckout);
+    assert.deepEqual(report.review_coverage, manifest.review_coverage, 'QA and review differ on viewport evidence');
+    verifyReviewCoverage(manifest.review_coverage, manifest.screenshots);
     assert.ok(manifest.media && manifest.briefs && Object.keys(manifest.screenshots).length,
       'Final review requires briefs and hashed media');
     assert.notEqual(report.stage, 'concept-preview', 'A concept preview is not a production candidate');
@@ -269,6 +276,11 @@ export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, 
         for (const { id, record, followUp } of scenes) {
           const scene = check?.journey?.motion_scenes?.find(scene => scene.id === id);
           assert.ok(scene, `Missing ${id} motion evidence on ${viewport}`);
+          for (const mode of ['normal', 'reduce']) {
+            const audit = scene[mode]?.audit;
+            assert.equal(audit?.horizontal_overflow, false, `Missing passing motion layout for ${id} on ${viewport} (${mode})`);
+            assert.deepEqual(audit.axe?.violations, [], `Missing passing motion axe audit for ${id} on ${viewport} (${mode})`);
+          }
           const frames = [scene.normal.before, scene.normal.accent?.key, scene.normal.after, scene.reduce.before, scene.reduce.after];
           if (record) {
             const recording = scene.normal.recording;

@@ -13,17 +13,14 @@ import { buildDigest, readBuild, snapshotDigest, startPreview } from './preview.
 import { measureMotion } from './reduced-motion.mjs';
 import { inspectMotionScenes, parseMotionSpec } from './motion-scenes.mjs';
 import { inspectConceptPreviews } from './concept-preview.mjs';
+import { proveBuild, readCommittedFile } from './build-provenance.mjs';
+import { captureReviewCoverage, reviewViewports } from './review-coverage.mjs';
 import { parseConceptSpec } from './concept-spec.mjs';
 import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage,
   readReviewBrief, readVisualPackage, resolveReviewSourcesRoot } from './review-snapshot.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const viewports = [
-  ['desktop', 1440, 900],
-  ['tablet', 834, 1112],
-  ['mobile', 390, 844],
-  ['narrow', 320, 740],
-];
+const viewports = reviewViewports;
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 function sha256(bytes) {
@@ -216,12 +213,12 @@ async function inspectViewport(browser, result, name, width, height, outputDirec
 }
 
 export async function runQa(values, workspace = root) {
-  const externalBuild = values.build !== undefined;
+  const externalBuild = values.build !== undefined || values['build-source'] !== undefined;
   const hasMotionSpec = values['motion-spec'] !== undefined;
   const conceptPreview = values['concept-preview'] === true;
   assert.ok(!values['concept-spec'] || conceptPreview, '--concept-spec requires --concept-preview');
   if ((hasMotionSpec && conceptPreview) || externalBuild !== (hasMotionSpec || conceptPreview)) {
-    throw new Error('Use --build with either --motion-spec or --concept-preview');
+    throw new Error('Use --build with --concept-preview or --build/--build-source with --motion-spec');
   }
   if (externalBuild && (values.fixture || values.dashboard)) {
     throw new Error('--build takes a project directory instead of --fixture or --dashboard');
@@ -231,6 +228,11 @@ export async function runQa(values, workspace = root) {
   const gitRevision = values['git-revision'];
   assert.ok(gitRevision === undefined || (brief && /^[0-9a-f]{40}$/.test(gitRevision)),
     '--git-revision requires a full Git SHA and --brief-dir');
+  assert.ok(!values['build-source'] || (externalBuild && gitRevision),
+    '--build-source requires --git-revision');
+  assert.ok(!externalBuild || !gitRevision || values['build-source'],
+    'Git verification of an external Vite build requires --build-source');
+  assert.ok(!gitRevision || !values['break-action'], 'A deliberately broken build has no Git provenance');
   assert.ok(!values['assets-doc'] || (brief && !values['asset-manifest']),
     '--assets-doc requires --brief-dir and applies when no --asset-manifest is supplied');
   const assetsDoc = values['assets-doc'] ? await readFile(values['assets-doc']) : undefined;
@@ -278,13 +280,20 @@ export async function runQa(values, workspace = root) {
   const output = await mkdtemp(join(builds, `${label}-`));
   const build = join(output, 'site');
   const example = join(workspace, 'examples', scenario.fixture ?? 'landing');
-  const source = externalBuild ? values.build : scenario.fixture ? example : join(example, 'site');
+  let source = externalBuild ? values.build : scenario.fixture ? example : join(example, 'site');
+  const gitBuild = Boolean(gitRevision && (scenario.fixture || !source));
+  let proof;
+  if (gitBuild) {
+    proof = await proveBuild({ workspace, source: values['build-source'] ?? source, revision: gitRevision,
+      vite: true, destination: build });
+    if (externalBuild) source = build;
+  }
   const input = reviewPaths.length ? join(output, 'input') : source;
   const reviewFiles = reviewPaths.length ? await prepareReviewInput(source, input, reviewPaths) : [];
-  if (scenario.fixture) {
+  if (!gitBuild && scenario.fixture) {
     const { build: bundle } = await import('vite');
     await bundle({ root: input, base: './', build: { outDir: build, emptyOutDir: false } });
-  } else {
+  } else if (!gitBuild) {
     await cp(input, build, { recursive: true });
   }
   if (values['break-action']) {
@@ -294,11 +303,22 @@ export async function runQa(values, workspace = root) {
   }
 
   const snapshot = await readBuild(build);
+  const buildHash = snapshotDigest(snapshot);
+  if (gitRevision && !proof) proof = await proveBuild({
+    workspace, source: values['build-source'] ?? source, revision: gitRevision, buildHash, vite: externalBuild,
+  });
+  if (proof) assert.equal(buildHash, proof.build_sha256, 'Git build changed before QA');
+  if (proof && !externalBuild) {
+    for (const entry of reviewFiles) {
+      const path = proof.source_path === '.' ? entry.path : `${proof.source_path}/${entry.path}`;
+      assert.equal(sha256(await readCommittedFile(proof, path)), entry.sha256, `Review source differs from Git: ${path}`);
+    }
+  }
   const result = {
     qa_status: 'FAIL',
     build_path: build,
-    build_sha256: snapshotDigest(snapshot),
-    ...(gitRevision && { git_sha: gitRevision }),
+    build_sha256: buildHash,
+    ...(gitRevision && { git_sha: gitRevision, build_proof: proof }),
     qa_report: join(output, 'qa.json'),
     required_assets: requiredAssets,
     screenshots: {},
@@ -325,6 +345,9 @@ export async function runQa(values, workspace = root) {
       }
     }
     if (scenario.measure) result.performance = scenario.measure(snapshot, startup.files, startup.inlineBytes);
+    if (gitRevision && result.checks.every(check => check.status === 'PASS')) {
+      result.review_coverage = await captureReviewCoverage(browser, result, output);
+    }
   } catch (error) {
     result.error = error.message;
   } finally {
@@ -377,11 +400,12 @@ async function main() {
       'concept-spec': { type: 'string' },
       'brief-dir': { type: 'string' },
       'git-revision': { type: 'string' },
+      'build-source': { type: 'string' },
       'assets-doc': { type: 'string' },
     },
   });
   if (values['publish-package']) {
-    if (['build', 'motion-spec', 'concept-preview', 'concept-spec', 'brief-dir', 'git-revision', 'assets-doc']
+    if (['build', 'motion-spec', 'concept-preview', 'concept-spec', 'brief-dir', 'git-revision', 'build-source', 'assets-doc']
       .some(key => values[key] !== undefined)) {
       throw new Error('--publish-package is a separate operation');
     }

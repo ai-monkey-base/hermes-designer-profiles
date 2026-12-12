@@ -223,22 +223,25 @@ A common pattern: **pin** a section, then as the user scrolls **vertically**, co
 
 1. Pin the section (trigger = the full-viewport panel).
 2. Build a tween that animates the inner content’s **x** or **xPercent** (e.g. to `x: () => (targets.length - 1) * -window.innerWidth` or a negative `xPercent` to move left). Use **ease: "none"** on that tween.
-3. Attach ScrollTrigger to that tween with **pin: true**, **scrub: true** 
-4. To trigger things based on the horizontal movement caused by that tween, set **containerAnimation** to that tween. 
+3. Attach ScrollTrigger to that tween with **pin: true**, **scrub: true**.
+4. To trigger things based on the horizontal movement caused by that tween, set **containerAnimation** to that tween.
 
 ```javascript
 const scrollingEl = document.querySelector(".horizontal-el");
-// Panel = pinned viewport-sized section. .horizontal-wrap = inner content that moves left.
-const scrollTween = gsap.to(scrollingEl, { 
-  xPercent: () => Max.max(0, window.innerWidth - scrollingEl.offsetWidth), 
+const panel = scrollingEl.parentElement;
+const travel = () => Math.max(0, scrollingEl.scrollWidth - panel.clientWidth);
+const scrollTween = gsap.to(scrollingEl, {
+  x: () => -travel(),
   ease: "none", // ease: "none" is required
   scrollTrigger: {
-    trigger: scrollingEl,
-    pin: scrollingEl.parentNode, // wrapper so that we're not animating the pinned element
+    trigger: panel,
+    pin: true,
+    scrub: true,
     start: "top top",
-    end: "+=1000"
+    end: () => "+=" + travel(),
+    invalidateOnRefresh: true
   }
-}); 
+});
 
 // other tweens that trigger based on horizontal movement should reference the containerAnimation:
 gsap.to(".nested-el-1", {

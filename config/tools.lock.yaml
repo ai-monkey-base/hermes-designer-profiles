@@ -31,13 +31,13 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 50f1887f5aeead458c05f90068f50686ed6149061b79a11be95bd3cefba7e1dd
+      SKILL.md: 072f2e7636ebb4747d74ab0c5eed774d4e3f1d11ef81b06aa8be9754713201ea
   visual-qa:
     role: design-critic
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 00f3eab17789249e85b1fc553af887219091906721335b36cfe8cde281addc86
+      SKILL.md: a1f347674e312dfd2999f1817c2fa2f4a80b90408e373579f25b4df971084102
   asset-production:
     role: visual-designer
     activation: kanban-skill
@@ -258,8 +258,8 @@ skills:
     source: profiles/design-director/skills/motion-art-direction
     files:
       SKILL.md: 2513df67769962bce7e22d5ffdfabd65688969d8d5b71a7a0637f9eeb762e92f
-      CONCEPT_REVIEW.md: 58b7e5758ac43030df24ff518b169fb1b7e60ab21275cd0de4d70345ac548e34
-      INTERACTIVE.md: 52e92f124fd1905124a1e8b76364d972ff54727da3d297428e93802be7d39f53
+      CONCEPT_REVIEW.md: 52d0f4ec5d8a71a8d3e99be0c36bcafbaf511b4b53a5054c6d437e67b8489b23
+      INTERACTIVE.md: 7ba50d2352c234458e4955384064558f1bafdd15183eb33ca787596416932536
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
@@ -276,9 +276,9 @@ skills:
     license: MIT
     variant: studio-opt-in-native
     upstream_skill_sha256: 9351b6666a4749c0740406ea363aaccb99a087ff45cc5e8b99a0f367facf3ef4
-    tree_sha256: 46eb080955fbc9ed3b92a707eb316eb655063733589291ba25e11e6f92b285e8
+    tree_sha256: 354326a3757bbb5a8a2d1fbafc16d89967035809f19f23870cf42bbaed566284
     files:
-      SKILL.md: 497085ebf24e64b00be5a6cae3bd51842fb8c7c70a3fb2362b804b04ee16721d
+      SKILL.md: 01ffc1331074b94696e80b1cfa23e0b52c731ca0d2f7702af8099b020aa3b64d
       LICENSE: 51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90
 mcp:
   getlayers:

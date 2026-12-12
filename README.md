@@ -174,9 +174,9 @@ PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node --test examples/concept-check/qa.
 
 ### Проверка финального пакета и возобновление preview
 
-При технической приёмке из известного Git SHA передайте runner `--git-revision`, `--brief-dir` текущего круга и `--assets-doc`, если локальный `ASSETS.md` выпускается без квитанции `--asset-manifest`. Для внешней сборки SHA относится к исходному checkout, из которого сделан build. В карточке укажите этот SHA, `build_sha256`, `review_snapshot` и обязательные кадры или записи по брифу. В опубликованном манифесте у файлов доказательств есть SHA-256.
+При технической приёмке передайте runner `--git-revision`, `--brief-dir` текущего круга и `--assets-doc`, если локальный `ASSETS.md` выпускается без квитанции `--asset-manifest`. Статичный сайт сверяется с Git-снимком. Для production QA внешнего Vite-проекта передайте `--build-source <каталог исходников в checkout>`. Runner воспроизведёт сборку из Git по своей проверяемой схеме вывода и протестирует именно эти байты. Если вместе с исходниками передан `--build`, байты готовой сборки должны совпасть с этим воспроизведением. Используйте установленный набор зависимостей checkout. В карточке укажите Git SHA, `build_sha256`, `review_snapshot` и обязательные кадры или записи по брифу.
 
-Для финальной сверки подставьте из утверждённого круга каталог брифов и Git SHA, из инженерной карточки — хеш сборки и `manifest_path`.
+Для финальной сверки запустите команду из доверенного checkout источника. Если оператор работает в другом каталоге, укажите доверенный checkout через `--source-checkout`. Подставьте из утверждённого круга каталог брифов и Git SHA, из инженерной карточки — хеш сборки и `manifest_path`.
 
 ```sh
 npm run preview -- --review "$studio_review_json" --verify \
@@ -184,12 +184,12 @@ npm run preview -- --review "$studio_review_json" --verify \
 npm run preview -- --review "$studio_review_json"
 ```
 
-Первая команда завершается после сверки, вторая выдаёт актуальный URL и раздаёт проверенные байты из замороженной сборки. Старый URL из QA служит записью браузерного прогона. Для `READY_FOR_REVIEW` дополнительно требуются независимый вердикт по тому же хешу и полный набор доказательств из брифа. [Правило приёмки](docs/EXECUTION_PLAN.md#правило-ready_for_review).
+Первая команда сверяет происхождение сборки, брифы и доказательства, включая кадры первого экрана, переполнение и результат axe на 1440, 834, 390 и 320 px. Вторая выдаёт URL проверенных байтов и также поддерживает исторические снимки. Для `READY_FOR_REVIEW` дополнительно требуются независимый вердикт по тому же хешу и полный набор доказательств из брифа. [Правило приёмки](docs/EXECUTION_PLAN.md#правило-ready_for_review).
 
 Если read-only инструмент критика обрезает длинный QA, опубликуйте полный отчёт небольшими частями в новом каталоге внутри разрешённого корня. Передайте критику `index.json` и предложите читать части по одной. Индекс сохраняет SHA сборки и отчёта, размер и контрольную сумму каждой части. Соединение частей в порядке индекса восстанавливает исходный QA побайтно.
 
 ```sh
-node scripts/publish-review-qa-parts.mjs "$studio_review_json" "$studio_readable_qa_dir"
+node scripts/publish-review-qa-parts.mjs "$studio_review_json" "$(dirname "$studio_review_json")/qa_parts"
 ```
 
 В Interactive подтвердите краткий бриф на показ, затем в том же чате выберите визуал после ревью актуального снимка. При изменении решения укажите, что сохранить и что отозвать. Оркестратор продолжает тот же корень на той же доске. Ход рабочего пилота и доказательства сверки версий собраны в [приёмке P0](docs/STUDIO_P0_ACCEPTANCE.md).
@@ -307,14 +307,24 @@ studio_review_config="$(ruby -ryaml -rjson -e '
   puts JSON.generate(config)
 ' profiles/design-critic/integrations/mcp/review-files.yaml)" &&
 hermes -p design-critic config set mcp_servers.review-files "$studio_review_config"
-hermes -p design-critic config set platform_toolsets.cli '["kanban","mcp-review-files"]'
-hermes -p design-critic config set agent.image_input_mode native
-hermes -p design-critic config set agent.disabled_toolsets '["vision","video","terminal","file","browser","code_execution","computer_use"]'
+ruby scripts/studio-review-access.rb "$HERMES_HOME" restrict
 hermes -p design-critic mcp test review-files &&
 printf '%s\n' "$STUDIO_REVIEW_SOURCES" > "$HERMES_HOME/studio-review-sources.path"
 ```
 
-Фрагмент разрешает чтение в каталоге снимков и четырёх каталогах Skills. Успешный QA публикует `review.json`, полный `qa.json` и PNG в одном снимке. Передайте критику `metadata.review_snapshot`. Он читает отчёт через `read_text_file`, а опубликованные PNG через `read_media_file` с нативным зрением Codex. Для аудита добавьте исходники.
+Успешный QA публикует `review.json`, полный `qa.json` и PNG в одном снимке. Передайте критику `metadata.review_snapshot`. Для аудита добавьте исходники.
+
+Перед запуском managed-ревью оператор после разрешения владельца открывает доступ к перечисленным снимкам. Экземпляр `review-files-scoped` ограничен их каталогами и четырьмя справочниками. В разрешение входят только чтение текста, нескольких файлов и изображений. После успешного preflight запустите критика или возобновите ту же карточку, если она ждала доступ. Закройте scope после результата. [Почему нужен отдельный запуск](docs/STUDIO_P0_ACCEPTANCE.md#возобновление-после-согласия-владельца).
+
+```sh
+ruby scripts/studio-review-access.rb "$HERMES_HOME" open "$studio_review_json"
+hermes -p design-critic mcp test review-files-scoped
+hermes -p design-critic tools list --platform cli
+# После завершения карточки
+ruby scripts/studio-review-access.rb "$HERMES_HOME" close
+```
+
+Для самостоятельного пакета передайте `package.json`, а для ревью нескольких снимков перечислите их манифесты. Сценарий `restrict` также приводит рабочий CLI критика к узкому профилю после обновления из Git, которое сохраняет локальный конфиг.
 
 ```sh
 npm run qa -- --review-source index.html --review-source style.css

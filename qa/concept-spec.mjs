@@ -4,6 +4,12 @@ const isText = value => typeof value === 'string' && value.trim().length > 0;
 const isList = (value, count, matches = Number.isFinite) =>
   Array.isArray(value) && value.length === count && value.every(matches);
 
+export function faceSupportsWeight(descriptor, weight) {
+  const [min, max = min] = descriptor.split(/\s+/).map(value =>
+    value === 'normal' ? 400 : value === 'bold' ? 700 : Number(value));
+  return weight >= min && weight <= max;
+}
+
 export function parseConceptSpec(bytes) {
   const { frames } = JSON.parse(bytes);
   const keys = ['a-desktop', 'b-desktop', 'a-mobile', 'b-mobile'];
@@ -63,6 +69,25 @@ export async function inspectConceptFrame(page, frame) {
       `${selector}: clipped, hidden or covered in the first frame`);
     assert.ok(observed.box.every((value, i) => Math.abs(value - box[i]) <= tolerance),
       `${selector}: box ${observed.box} differs from expected ${box} ±${tolerance}px`);
+    // Hit testing ignores pointer-events:none. Compare actual painted pixels with the
+    // element hidden in place to also detect complete visual occlusion by those layers.
+    const [x, y, width, height] = observed.box;
+    const clip = { x, y, width: Math.min(width, page.viewportSize().width - x),
+      height: Math.min(height, page.viewportSize().height - y) };
+    const painted = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
+    const opacity = await locator.evaluate(element => {
+      const property = [element.style.opacity, element.style.getPropertyPriority('opacity')];
+      element.style.setProperty('opacity', '0', 'important');
+      return property;
+    });
+    try {
+      const hidden = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
+      assert.ok(!painted.equals(hidden), `${selector}: covered or paints no visible pixels`);
+    } finally {
+      await locator.evaluate((element, [value, priority]) => {
+        element.style.setProperty('opacity', value, priority);
+      }, opacity);
+    }
     if (!source) {
       positions.push({ selector, ...observed });
       continue;
@@ -103,10 +128,8 @@ export async function inspectConceptFrame(page, frame) {
       return faces.filter(face => face.status === 'loaded' && normalize(face.family) === normalize(expected.family))
         .map(face => ({ family: face.family, style: face.style, weight: face.weight, unicode_range: face.unicodeRange }));
     }, font).catch(error => { throw new Error(`${font.family} on ${font.selector}: font load failed: ${error.message}`); });
-    assert.ok(loaded.length && loaded.every(face => {
-      const [min, max = min] = face.weight.split(' ').map(Number);
-      return face.style === font.style && Number(font.weight) >= min && Number(font.weight) <= max;
-    }), `${font.family} on ${font.selector}: no matching loaded font face`);
+    assert.ok(loaded.length && loaded.every(face => face.style === font.style && faceSupportsWeight(face.weight, font.weight)),
+      `${font.family} on ${font.selector}: no matching loaded font face`);
     fonts.push({ ...font, loaded });
   }
   assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), [0, 0], 'Concept capture must stay at the top');

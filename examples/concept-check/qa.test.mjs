@@ -62,6 +62,7 @@ test('concept capture checks four frames and rejects defects before publication'
     [{ variantCss: 'img {object-fit:cover}' }, /unexpected object-fit/],
     [{ variantCss: '@media (max-width:500px) {button {left:-80px}}' }, /must fit inside the first frame/],
     [{ variantCss: 'body::after {content:"";position:absolute;inset:195px auto auto 20px;width:175px;height:60px;background:black}' }, /covered/],
+    [{ variantCss: 'body::after {content:"";position:absolute;inset:195px auto auto 20px;width:175px;height:60px;background:black;pointer-events:none}' }, /covered/],
     [{ font: true }, /no matching loaded font face/],
     [{ font: true, variantCss: '@font-face {font-family: Studio; font-weight:600; src:url("./studio.woff2")}' }, /font load failed/],
     [{ font: true, variantCss: '@font-face {font-family: Studio; font-weight:600; src:url("./absent.woff2")}' }, /font load failed/],

@@ -4,6 +4,7 @@ import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { swipeTouch } from './touch-input.mjs';
+import { auditReviewState } from './review-coverage.mjs';
 
 const exec = promisify(execFile);
 
@@ -259,9 +260,10 @@ async function inspectScene(browser, result, output, scene, viewport, preference
           'The normal-motion accent ran with reduced motion');
         await reducedAccent.dispose();
       }
+      const audit = result.git_sha && await auditReviewState(page, `${scene.id} ${name} ${mode} final state`);
       assert.ok(await page.evaluate(hasState, finalState), 'Final state ended before the screenshot completed');
       assert.deepEqual(errors, [], 'Browser errors or unexpected network requests');
-      return { input, before, ...(accent && { accent }), after, final_state: finalState };
+      return { input, before, ...(accent && { accent }), after, final_state: finalState, ...(audit && { audit }) };
     }
   } finally {
     await context.close();

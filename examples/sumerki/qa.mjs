@@ -9,6 +9,8 @@ import { chromium } from 'playwright';
 import { readBuild, startPreview } from '../../qa/preview.mjs';
 import { publishReviewSnapshot, readReviewBrief, resolveReviewSourcesRoot } from '../../qa/review-snapshot.mjs';
 import { buildDigest, snapshotDigest } from '../../qa/run.mjs';
+import { proveBuild } from '../../qa/build-provenance.mjs';
+import { captureReviewCoverage } from '../../qa/review-coverage.mjs';
 
 const workspace = fileURLToPath(new URL('../..', import.meta.url));
 const source = fileURLToPath(new URL('./site', import.meta.url));
@@ -220,6 +222,8 @@ const output = await mkdtemp(join(builds, 'sumerki-b-'));
 const build = join(output, 'site');
 await cp(source, build, { recursive: true });
 const snapshot = await readBuild(build);
+const buildHash = snapshotDigest(snapshot);
+const proof = gitRevision && await proveBuild({ workspace, source, revision: gitRevision, buildHash });
 const files = Array.from(snapshot, ([path, bytes]) => ({
   path, sha256: createHash('sha256').update(bytes).digest('hex'),
 }));
@@ -227,8 +231,8 @@ const report = {
   project: 'Сумерки — Страница о свете',
   stage: 'local-candidate',
   build_path: build,
-  build_sha256: snapshotDigest(snapshot),
-  ...(gitRevision && { git_sha: gitRevision }),
+  build_sha256: buildHash,
+  ...(gitRevision && { git_sha: gitRevision, build_proof: proof }),
   qa_status: 'FAIL',
   checks: [],
   screenshots: {},
@@ -241,6 +245,9 @@ try {
       for (const reduced of [false, true]) {
         report.checks.push(await runJourney(browser, preview.url, output, report, viewport, reduced));
       }
+    }
+    if (gitRevision && report.checks.every(check => check.status === 'PASS')) {
+      report.review_coverage = await captureReviewCoverage(browser, { ...report, preview_url: preview.url }, output);
     }
   } finally {
     await browser.close();

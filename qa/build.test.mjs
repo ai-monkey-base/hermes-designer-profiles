@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +9,9 @@ import { measureTechnology } from '../examples/technology/qa.mjs';
 import { readBuild } from './preview.mjs';
 import { buildDigest } from './run.mjs';
 import { readMotionSpec } from './motion-scenes.mjs';
+import { proveBuild } from './build-provenance.mjs';
+import { faceSupportsWeight } from './concept-spec.mjs';
+import { reviewViewports } from './review-coverage.mjs';
 import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage, readReviewBrief,
   readVisualPackage, resolveReviewSourcesRoot, verifyReviewSnapshot } from './review-snapshot.mjs';
 
@@ -24,14 +28,33 @@ test('final review checks frozen build, current briefs and published media', asy
     writeFile(index, 'verified build'), writeFile(product, 'approved product'),
     writeFile(join(briefDirectory, 'DESIGN.md'), 'approved design'), writeFile(frame, 'captured frame'),
   ]);
-  const gitRevision = 'a'.repeat(40);
+  const git = (...args) => execFileSync('git', args, { cwd: temp, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('add', 'build/index.html');
+  git('-c', 'user.name=Studio QA', '-c', 'user.email=studio@example.invalid', 'commit', '-qm', 'QA fixture');
+  const gitRevision = git('rev-parse', 'HEAD');
   const buildHash = await buildDigest(build);
+  const proof = await proveBuild({ workspace: temp, source: build, revision: gitRevision, buildHash });
+  const coverage = Object.fromEntries(reviewViewports.map(([viewport, width, height]) =>
+    [viewport, { width, height, frame: `review-${viewport}-opening`, horizontal_overflow: false, axe: { violations: [] } }]));
+  const screenshots = Object.fromEntries(await Promise.all(Object.values(coverage).map(async ({ frame: key }) => {
+    const file = join(temp, `${key}.png`);
+    await writeFile(file, 'fixture frame');
+    return [key, file];
+  })));
   const qa = { qa_status: 'PASS', git_sha: gitRevision, build_path: build, build_sha256: buildHash,
-    checks: [{ viewport: 'mobile', status: 'PASS' }], screenshots: { mobile: frame } };
+    build_proof: proof, review_coverage: coverage,
+    checks: [{ viewport: 'mobile', status: 'PASS' }], screenshots: { ...screenshots, mobile: frame } };
   const snapshot = await publishReviewSnapshot(join(temp, 'review'), join(temp, 'output'), build, [], qa, undefined,
     { brief: await readReviewBrief(briefDirectory) });
-  const verify = overrides => verifyReviewSnapshot(snapshot.manifest_path, { briefDirectory, gitRevision, buildHash, ...overrides });
+  const verify = overrides => verifyReviewSnapshot(snapshot.manifest_path,
+    { briefDirectory, gitRevision, buildHash, sourceCheckout: temp, ...overrides });
   assert.equal((await verify()).manifest.build_sha256, buildHash);
+  const { tablet, ...incompleteCoverage } = coverage;
+  const incomplete = await publishReviewSnapshot(join(temp, 'review'), join(temp, 'incomplete'), build, [],
+    { ...qa, review_coverage: incompleteCoverage }, undefined, { brief: await readReviewBrief(briefDirectory) });
+  await assert.rejects(verifyReviewSnapshot(incomplete.manifest_path, { briefDirectory, gitRevision, buildHash, sourceCheckout: temp }),
+    /Missing review viewport tablet/);
   await assert.rejects(verify({ gitRevision: 'b'.repeat(40) }), /Git SHA differs/);
   await assert.rejects(verify({ buildHash: 'b'.repeat(64) }), /differs from the engineering card/);
   await writeFile(product, 'next round');
@@ -43,6 +66,15 @@ test('final review checks frozen build, current briefs and published media', asy
   await assert.rejects(verify(), { code: 'ENOENT' });
   await writeFile(index, 'changed candidate');
   await assert.rejects(verify(), /Frozen build digest changed/);
+  await assert.rejects(proveBuild({ workspace: temp, source: build, revision: gitRevision, buildHash: await buildDigest(build) }),
+    /Build bytes differ from the Git reproduction/);
+});
+
+test('font weights compare CSS keyword descriptors with computed numeric weights', () => {
+  assert.ok(faceSupportsWeight('normal', 400));
+  assert.ok(faceSupportsWeight('bold', 700));
+  assert.ok(faceSupportsWeight('300 700', 550));
+  assert.ok(!faceSupportsWeight('normal', 700));
 });
 
 test('build digest binds names and bytes independently of output directory', async () => {

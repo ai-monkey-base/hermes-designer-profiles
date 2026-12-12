@@ -1,5 +1,5 @@
 name: frontend-engineer
-version: "0.4.15"
+version: "0.4.16"
 hermes_requires: ">=0.23.6"
 description: "Реализует frontend на Mac и передаёт сборку с браузерным QA."
 distribution_owned:

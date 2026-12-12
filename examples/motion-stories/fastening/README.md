@@ -13,6 +13,12 @@ dist="$(mktemp -d "${TMPDIR:-/tmp}/studio-fastening.XXXXXX")"
 PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node "$study/qa.mjs" "$dist" fastening
 ```
 
+Для финального пакета из согласованной Git-ревизии runner строит замороженный кандидат сам:
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node "$study/qa.mjs" --git-build fastening "$(git rev-parse HEAD)"
+```
+
 Отчёт указывает замороженный `build_path`, `build_sha256` и манифест `review.json`. Снимок публикует кадры A/B, реальный ввод в normal и reduce на desktop и mobile, fallback без WebGL, записи и числовой отчёт по запросам. Для регенерации трёх собственных постеров запустите `render-posters.mjs "$dist" <выходной-каталог>` с `PLAYWRIGHT_BROWSERS_PATH=.studio/browsers` и доступным `cwebp`. Кадры повторяют позы из сборки. После замены файлов в `public/posters/` пересоберите пилот.
 
 В `/?study=lighting` сравните ровный и боковой свет на собранном фасаде. Правый торец после переключения выделяется на фоне более тёмной лицевой панели. Та же кнопка меняет свет в WebGL, закрытие возвращает выбранный poster и фокус. Для регенерации световых кадров добавьте к команде рендера третий аргумент `lighting`. Происхождение, кадрирование и карта поз приведены в [ASSETS.md](ASSETS.md). Браузерный QA снимает оба света на desktop и mobile и проверяет mobile в режиме без WebGL.

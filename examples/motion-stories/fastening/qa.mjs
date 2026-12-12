@@ -7,23 +7,34 @@ import { gzipSync } from 'node:zlib';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium } from 'playwright';
 import { publishRecording } from '../../../qa/motion-scenes.mjs';
-import { readBuild, startPreview } from '../../../qa/preview.mjs';
+import { buildDigest, readBuild, snapshotDigest, startPreview } from '../../../qa/preview.mjs';
+import { proveBuild, readCommittedFile } from '../../../qa/build-provenance.mjs';
+import { captureReviewCoverage } from '../../../qa/review-coverage.mjs';
 import { publishReviewSnapshot, readReviewBrief, resolveReviewSourcesRoot } from '../../../qa/review-snapshot.mjs';
-import { buildDigest } from '../../../qa/run.mjs';
 
 const [input, label = 'p2-fastening', gitSha] = process.argv.slice(2);
-assert.ok(input && /^[\w-]+$/.test(label), 'Pass a Vite build and a short run label');
+assert.ok(input && /^[\w-]+$/.test(label), 'Pass a Vite build or --git-build and a short run label');
 assert.ok(!gitSha || /^[0-9a-f]{40}$/.test(gitSha), 'Pass a full Git SHA for the candidate');
+assert.ok(input !== '--git-build' || gitSha, '--git-build requires a full Git SHA');
 const example = fileURLToPath(new URL('.', import.meta.url));
 const builds = resolve('.studio/builds');
 await mkdir(builds, { recursive: true });
 const output = await mkdtemp(join(builds, `${label}-`));
 const build = join(output, 'site');
-await cp(resolve(input), build, { recursive: true });
+let proof;
+if (input === '--git-build') {
+  proof = await proveBuild({ workspace: process.cwd(), source: example, revision: gitSha, destination: build, vite: true });
+} else await cp(resolve(input), build, { recursive: true });
 const snapshot = await readBuild(build);
-const build_sha256 = await buildDigest(build);
+const build_sha256 = snapshotDigest(snapshot);
 const result = { build_path: build, build_sha256, qa_status: 'FAIL', qa_report: join(output, 'qa.json'), checks: [], screenshots: {}, recordings: {} };
-if (gitSha) result.git_sha = gitSha;
+if (gitSha) {
+  result.git_sha = gitSha;
+  result.build_proof = proof ?? await proveBuild({
+    workspace: process.cwd(), source: example, revision: gitSha, buildHash: build_sha256, vite: true,
+  });
+  assert.equal(result.build_proof.build_sha256, build_sha256, 'Git build changed before QA');
+}
 const viewports = [['desktop', 1440, 900], ['mobile', 390, 844]];
 const stages = ['overview', 'detail', 'layers'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -402,6 +413,7 @@ try {
     } finally {
       await context.close();
     }
+    if (gitSha) result.review_coverage = await captureReviewCoverage(browser, { ...result, preview_url: preview.url }, output);
     assert.equal(await buildDigest(build), build_sha256);
   } finally {
     await browser.close();
@@ -410,8 +422,15 @@ try {
   const reviewInput = join(output, 'review-input');
   const source = join(reviewInput, 'source');
   await mkdir(source, { recursive: true });
-  for (const file of ['app.js', 'index.html', 'style.css', 'profile.js', 'qa.mjs']) await copyFile(join(example, file), join(source, file));
-  await copyFile(resolve(example, '../../technology/src/scene.js'), join(source, 'scene.js'));
+  for (const file of ['app.js', 'index.html', 'style.css', 'profile.js', 'qa.mjs']) {
+    if (result.build_proof) {
+      const path = `${result.build_proof.source_path}/${file}`;
+      await writeFile(join(source, file), await readCommittedFile(result.build_proof, path));
+    } else await copyFile(join(example, file), join(source, file));
+  }
+  if (result.build_proof) {
+    await writeFile(join(source, 'scene.js'), await readCommittedFile(result.build_proof, 'examples/technology/src/scene.js'));
+  } else await copyFile(resolve(example, '../../technology/src/scene.js'), join(source, 'scene.js'));
   const files = Array.from(await readBuild(reviewInput), ([path, bytes]) => ({ path, sha256: sha256(bytes) }));
   result.qa_status = 'PASS';
   result.review_snapshot = await publishReviewSnapshot(await resolveReviewSourcesRoot(process.cwd()), output, reviewInput,

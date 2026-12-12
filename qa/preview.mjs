@@ -83,7 +83,7 @@ export async function startPreview(directory, port = 0, snapshot) {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     review: { type: 'string' }, 'brief-dir': { type: 'string' }, 'git-revision': { type: 'string' },
-    'build-sha256': { type: 'string' }, verify: { type: 'boolean' },
+    'build-sha256': { type: 'string' }, 'source-checkout': { type: 'string' }, verify: { type: 'boolean' },
   } });
   let [directory, port = '0'] = positionals;
   let snapshot;
@@ -96,6 +96,7 @@ async function main() {
     const { verifyReviewSnapshot } = await import('./review-snapshot.mjs');
     const verified = await verifyReviewSnapshot(values.review, {
       briefDirectory: values['brief-dir'], gitRevision: values['git-revision'], buildHash: values['build-sha256'],
+      sourceCheckout: values['source-checkout'],
     });
     process.stderr.write(`Verified ${verified.manifest.build_sha256}\n`);
     if (values.verify) return;
