@@ -36,6 +36,8 @@ PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node "$pilot/qa-lenis.mjs" \
 
 Первая команда записывает wheel на desktop, touch-swipe на mobile и обратный жест. Отдельные кадры показывают normal и reduce. Вторая проверяет якорь с фокусом, PageDown, вложенный список, возврат к Chromium-вкладке с `frozen → active`, переключение media и запросы зависимостей. Для каждой сцены она проверяет, что после одного жеста и остановки прокрутки заголовок и длительность целиком видны ниже плашки. В исходном кандидате остаётся нативная ветка, которая достигает того же содержательного акцента одним вводом и обходится без загрузки библиотек. Эмуляция в Chromium подтверждает маршрут ввода.
 
+Отчёт `qa-lenis.mjs` также содержит `opening_frames` для 1440×900 и 390×844. Это локальные PNG до перехода к якорю или прокрутки, с границами CTA и SHA-256 каждого кадра. Они дополняют записи, которые начинаются в `#atlas`.
+
 ## Сравнение заголовка с React Bits
 
 Изолированный [hero](headline/index.html) использует одинаковый заголовок, описание и CTA в `?title=plain` и `?title=split`. В пробе Split Text запускается по «Повторить показ». Кнопка возврата восстанавливает исходное состояние и фокус. При reduced motion остаётся цельный заголовок. Зафиксирован [исходник реестра](https://raw.githubusercontent.com/DavidHDev/react-bits/c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3/public/r/SplitText-JS-CSS.json) и [лицензия для приложения](https://raw.githubusercontent.com/DavidHDev/react-bits/c58b18c20c0ef0e22a22b01fec3ae2ff59f5d5e3/LICENSE.md).

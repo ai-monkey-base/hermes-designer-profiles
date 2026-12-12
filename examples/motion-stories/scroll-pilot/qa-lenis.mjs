@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { buildDigest } from '../../../qa/run.mjs';
-import { readBuild, startPreview } from '../../../qa/preview.mjs';
+import { buildDigest, readBuild, snapshotDigest, startPreview } from '../../../qa/preview.mjs';
 import { readMotionSpec } from '../../../qa/motion-scenes.mjs';
 import { swipeTouch } from '../../../qa/touch-input.mjs';
 
@@ -11,8 +11,9 @@ const [build, evidenceDir, motionSpec] = process.argv.slice(2);
 assert.ok(build, 'Pass the Vite build directory');
 assert.equal(Boolean(evidenceDir), Boolean(motionSpec), 'Pass both an evidence directory and a motion spec for the layout retest');
 const scenes = motionSpec ? await readMotionSpec(motionSpec) : [];
-const build_sha256 = await buildDigest(build);
-const preview = await startPreview(build, 0, await readBuild(build));
+const snapshot = await readBuild(build);
+const build_sha256 = snapshotDigest(snapshot);
+const preview = await startPreview(build, 0, snapshot);
 const browser = await chromium.launch();
 const caption = page => page.locator('h1, [data-primary-action], .pilot-chapters h2').allTextContents();
 const state = page => page.locator('#atlas').evaluate(atlas => ({
@@ -24,6 +25,7 @@ const state = page => page.locator('#atlas').evaluate(atlas => ({
 const errors = [];
 const reports = [];
 const chapterClearance = [];
+const openingFrames = [];
 const variants = [
   { engine: 'native', driver: 'native' },
   { engine: 'gsap', driver: 'native' },
@@ -81,15 +83,19 @@ try {
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
       page.on('pageerror', error => errors.push(error.message));
-      if (hasTouch) {
-        await page.goto(preview.url);
-        await page.evaluate(() => document.fonts.ready);
-        const cta = page.getByRole('link', { name: 'Найти ближайший маршрут' });
-        const box = await cta.boundingBox();
-        assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
-          'The CTA must be completely in the opening mobile viewport');
-        await page.screenshot({ path: join(evidenceDir, 'mobile-start-cta.png') });
-      }
+      await page.goto(preview.url);
+      await page.evaluate(() => document.fonts.ready);
+      await waitMotion(page, 'native', 'native');
+      assert.deepEqual(await page.evaluate(() => [location.hash, scrollY]), ['', 0],
+        'The first frame must precede the anchor jump');
+      const cta = page.getByRole('link', { name: 'Найти ближайший маршрут' });
+      const box = await cta.boundingBox();
+      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
+        'The CTA must be completely in the opening viewport');
+      const viewport = hasTouch ? 'mobile' : 'desktop';
+      const png = `${viewport}-start-cta.png`;
+      const bytes = await page.screenshot({ path: join(evidenceDir, png) });
+      openingFrames.push({ viewport, width, height, cta: box, png, sha256: createHash('sha256').update(bytes).digest('hex') });
       for (const scene of scenes) {
         await page.goto(new URL(scene.path, preview.url).href);
         const params = new URL(scene.path, preview.url).searchParams;
@@ -220,7 +226,8 @@ try {
   await standalone.close();
   assert.deepEqual(errors, []);
   assert.equal(await buildDigest(build), build_sha256);
-  console.log(JSON.stringify({ build_path: build, build_sha256, same_content: true, reports, chapter_clearance: chapterClearance }, null, 2));
+  console.log(JSON.stringify({ build_path: build, build_sha256, same_content: true, reports,
+    opening_frames: openingFrames, chapter_clearance: chapterClearance }, null, 2));
 } finally {
   await browser.close();
   await preview.close();
