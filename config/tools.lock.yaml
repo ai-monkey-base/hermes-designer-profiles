@@ -257,7 +257,7 @@ skills:
     activation: kanban-skill
     source: profiles/design-director/skills/motion-art-direction
     files:
-      SKILL.md: 2513df67769962bce7e22d5ffdfabd65688969d8d5b71a7a0637f9eeb762e92f
+      SKILL.md: eb18505e5e4fbc75f684b31f1c44b35f9b3880b6062ea8246938a0fa52b13b75
       CONCEPT_REVIEW.md: 52d0f4ec5d8a71a8d3e99be0c36bcafbaf511b4b53a5054c6d437e67b8489b23
       INTERACTIVE.md: 7ba50d2352c234458e4955384064558f1bafdd15183eb33ca787596416932536
   motion-effect-adoption:
@@ -265,7 +265,7 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/motion-effect-adoption
     files:
-      SKILL.md: 501e55ef840d0a3ab9dc5cc4aa3e5e0e2d8c2a388d7d15e58525437f861ac68a
+      SKILL.md: fd7d78efda243303e36b9545a1e9a17836a501bad68fbe16137468990e8ec71c
       TOOLING.md: 71d7afc5f5384843c6eeb16a2eb9aacab18b926e61a071c713d7f716e8d6e766
       3D_NARRATIVE.md: 3932b1c192f38b8958839cb902c31aba9b64aa07d1d95afd4db6447f8c748f49
   gsap-scrolltrigger:
@@ -281,11 +281,11 @@ skills:
       SKILL.md: 01ffc1331074b94696e80b1cfa23e0b52c731ca0d2f7702af8099b020aa3b64d
       LICENSE: 51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90
 mcp:
-  getlayers:
+  horizonx:
     role: design-director
     activation: account-required
-    source: https://www.getlayers.ai/mcp
-    endpoint: https://mcp.getlayers.ai/mcp
+    source: https://horizonx.so/mcp
+    endpoint: https://horizonx.so/api/mcp
   chrome-devtools:
     role: frontend-engineer
     activation: opt-in

@@ -15,7 +15,7 @@
 
 | Что показано | Как доступно в профилях | Где использовать |
 | --- | --- | --- |
-| **GetLayers** | У `design-director` есть [OAuth-фрагмент MCP](../profiles/design-director/integrations/mcp/getlayers.yaml) и маршрут в `motion-art-direction`. Доступны поиск, просмотр каталога и чтение отдельного исходника при наличии права доступа. | Сравнить готовые сцены в браузере и выбрать конкретный приём, передать ссылку и разрешённый фрагмент инженеру. [GetLayers MCP](https://www.getlayers.ai/mcp). |
+| **HorizonX** | У `design-director` есть [OAuth-фрагмент MCP](../profiles/design-director/integrations/mcp/horizonx.yaml) и маршрут в `motion-art-direction`. Доступны поиск, просмотр состава пакета, скачивание шаблона и экспорт отдельного эффекта. | Сравнить готовые сцены в браузере, выбрать конкретный приём и передать инженеру ссылку и разрешённый локальный исходник. [HorizonX MCP](https://horizonx.so/mcp). |
 | **GitHub + Claude Code** | `motion-effect-adoption` даёт инженеру маршрут от публичного исходника до проверенного эффекта. Можно использовать браузер, `git` или `gh`. При явном выборе Claude Code используется установленный CLI, штатный Skill Hermes применяется при наличии. Codex остаётся стандартным маршрутом студии. | Выделить один эффект в изолированном каталоге, сверить diff, лицензию и поведение. [Справочник Claude Code](https://code.claude.com/docs/en/cli-reference). |
 | **Obsidian vault из starter Textura** | Инженерский справочник описывает чтение релевантных Markdown-заметок и перенос принятого решения в `DESIGN.md`. Для пользовательского vault доступен штатный Skill `obsidian`, где он включён. | Использовать структурированный контекст проекта. Утверждённый бриф и его круг сохраняются в Hermes. [Starter Textura](https://github.com/textura-agency/next16-claude-starter). |
 | **React Three Fiber** | Условный рецепт для React-проектов. По публичному манифесту R3F `9.8.2` принимает React `>=19 <19.4` и Three `>=0.156`, в этих диапазонах React `19.3.1` и Three `0.187.0` студии. | Для 3D с управляемой камерой. В vanilla использовать текущий Three.js и опыт B5. [R3F](https://github.com/pmndrs/react-three-fiber). |
@@ -25,16 +25,16 @@
 
 Библиотеки перечислены в [справочнике навыка](../profiles/frontend-engineer/skills/motion-effect-adoption/TOOLING.md). Версии в таблице относятся к просмотренным манифестам. Конкретную версию устанавливает инженер в lockfile проекта после browser-пробы выбранного эффекта.
 
-### Подключение GetLayers
+### Подключение HorizonX
 
-Для настроенного студийного launcher добавьте запись `getlayers` из фрагмента в локальный `mcp_servers` роли `design-director`, включите её и добавьте `mcp-getlayers` в `platform_toolsets.cli` рядом с уже подключённым Playwright. Если список содержит `no_mcp`, замените его явными нужными MCP-наборами. Учётная запись поставщика требует Full Stack Lifetime. Проверка endpoint без входа вернула `401` и OAuth resource metadata. Авторизованный запуск и доступ к каталогу требуют входа владельца.
+Поставка `design-director` включает HorizonX в `platform_toolsets.cli` и восемь точечных разрешений `mcp:horizonx/<метод>` в `command_allowlist`. Они действуют и в автономных карточках. Для доступа к каталогу войдите в аккаунт с действующим тарифом HorizonX. [Конфигурация роли](../profiles/design-director/config.yaml)
 
 ```sh
-hermes -p design-director mcp login getlayers
-hermes -p design-director mcp test getlayers
+hermes -p design-director mcp login horizonx
+hermes -p design-director mcp test horizonx
 ```
 
-Проверьте полученные инструменты `getlayers_search`, `getlayers_browse` и `getlayers_source` в сессии той же роли. Первый запрос — публичный поиск по синтетическому описанию сцены. Доступ к отдельному исходнику зависит от плана, лимитов и лицензии. Процесс сравнения вариантов также работает с публичным GetLayers и другими референсами через Playwright. [Документация GetLayers](https://www.getlayers.ai/mcp) · [Hermes MCP v0.23.6](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/reference/mcp-config-reference.md).
+При обновлении Hermes сохраняет пользовательский `config.yaml`. Перенесите в него [запись HorizonX](../profiles/design-director/integrations/mcp/horizonx.yaml), добавьте `mcp-horizonx` к имеющимся MCP-селекторам вместо `no_mcp` или `mcp-getlayers` и объедините существующие допуски с восемью правилами из конфигурации роли. Удалите прежнюю запись `mcp_servers.getlayers`. Проверьте `search_library` в сессии директора по нейтральному описанию и вызовите `get_library_item` по возвращённому slug. Эти операции не расходуют квоту. Скачивание и экспорт используют квоту HorizonX, для Premium действуют подтверждения поставщика. [Методы и квоты HorizonX](https://horizonx.so/mcp) · [Hermes MCP v0.23.6](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/reference/mcp-config-reference.md).
 
 ## Приёмка следующего круга
 
@@ -53,4 +53,4 @@ hermes -p design-director mcp test getlayers
 | Прикладной дашборд B3 «Слой» | `t_e4fa9292` → `t_3c3477a7` → `t_aa65a8a0`, `PASS · READY_FOR_REVIEW` на 1440, 834, 390, 320. Критик сверил кадры состояния и исходный QA, затем получил точные копии брифов и дополнительные кадры открытой панели из той же сборки. Тот же шаг теперь выполняет CLI с `--brief-dir` и штатными кадрами панели. Хеш `a82d8415c8aee72fdd2adfbf1f167f3be8bedb72a071e4a0b02e5e65584ad979`. [Снимок B3](../.studio/p5/review-sources/t_3c3477a7-w5g335/review.json). |
 | Финальная motion-сборка | Инженер `t_92a1d2e7` опубликовал четыре оригинальных WebM и PNG-полосы, состояния normal/reduce и возврат Enter к первой главе. Независимый повтор собрал тот же хеш рабочего и замороженного сайта, опубликовал точную спецификацию и четыре свежие записи. Декодированы все восемь роликов. Хеш `ba8dc965b239ea8c870f15628b15b6f598ad2e68f9fe2806729d3910807bb932`. Критик `t_05cc9b80` сверил кадры, бриф, точную спецификацию и независимый повтор, затем выдал `PASS · READY_FOR_REVIEW` для той же сборки. Принятая версия сайта сохранена в `examples/motion-stories/site/`. [Оригинальный motion-снимок](../.studio/p5/review-sources/t_92a1d2e7-2Uy0vq/review.json). |
 
-`npm test` прошёл 7 из 7 проверок. Переиспользуемое demo «Свет по пути» прошло общий motion QA с записями на 1440×900 и 390×844. Пространственная сцена B5 прошла Chromium на четырёх размерах с WebGL и в статическом fallback. Дополнительная B3-регрессия закрытия панели по Escape прошла в текущем checkout. Инструменты и библиотеки из таблицы доступны по условиям соответствующих рецептов; OAuth GetLayers проверен до входа.
+`npm test` прошёл 7 из 7 проверок. Переиспользуемое demo «Свет по пути» прошло общий motion QA с записями на 1440×900 и 390×844. Пространственная сцена B5 прошла Chromium на четырёх размерах с WebGL и в статическом fallback. Дополнительная B3-регрессия закрытия панели по Escape прошла в checkout той поставки.

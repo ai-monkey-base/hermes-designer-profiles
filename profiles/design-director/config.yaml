@@ -6,4 +6,23 @@ memory:
 plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
-  cli: [kanban, vision, file, no_mcp]
+  cli: [kanban, vision, file, mcp-horizonx]
+mcp_servers:
+  horizonx:
+    enabled: true
+    url: https://horizonx.so/api/mcp
+    auth: oauth
+    trust: untrusted
+    tools:
+      include: [get_quota, browse_catalogue, search_library, get_library_item, download_library_item, search_components, get_component, export_component]
+      prompts: false
+      resources: false
+command_allowlist:
+  - mcp:horizonx/get_quota
+  - mcp:horizonx/browse_catalogue
+  - mcp:horizonx/search_library
+  - mcp:horizonx/get_library_item
+  - mcp:horizonx/download_library_item
+  - mcp:horizonx/search_components
+  - mcp:horizonx/get_component
+  - mcp:horizonx/export_component

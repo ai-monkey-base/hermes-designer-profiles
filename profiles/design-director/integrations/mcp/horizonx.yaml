@@ -1,0 +1,10 @@
+mcp_servers:
+  horizonx:
+    enabled: true
+    url: https://horizonx.so/api/mcp
+    auth: oauth
+    trust: untrusted
+    tools:
+      include: [get_quota, browse_catalogue, search_library, get_library_item, download_library_item, search_components, get_component, export_component]
+      prompts: false
+      resources: false
