@@ -259,7 +259,7 @@ skills:
     files:
       SKILL.md: 10ea927f5bfd84dfed7d72e6c1664e32f0470f1a1e023a48996d2579bedfe603
       CONCEPT_REVIEW.md: a5b146678f1443f8f7b124ad9a7e782f653662484be3e358e039c19a8c8db084
-      INTERACTIVE.md: 743ec67352960e82ca7e563c40cb3f296da857d07338d2f2c64379cec4dd7558
+      INTERACTIVE.md: 4a0dc65ecd478513f155287bc940cd46a7749b884d5608284dc1715ad43b45c1
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
