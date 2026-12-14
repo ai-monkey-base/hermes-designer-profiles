@@ -6,7 +6,7 @@ memory:
 plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
-  cli: [kanban, vision, file, mcp-details, mcp-21st, mcp-horizonx]
+  cli: [kanban, vision, file, clarify, mcp-details, mcp-21st, mcp-horizonx]
 mcp_servers:
   details:
     enabled: true
