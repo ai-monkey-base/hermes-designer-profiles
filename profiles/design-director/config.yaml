@@ -38,7 +38,6 @@ mcp_servers:
       resources: false
 command_allowlist:
   - mcp:details/search_inspirations
-  - mcp:details/get_inspiration
   - mcp:21st/find
   - mcp:21st/search
   - mcp:21st/search_sites
