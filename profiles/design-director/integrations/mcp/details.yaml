@@ -1,6 +1,6 @@
 mcp_servers:
   details:
-    enabled: false
+    enabled: true
     url: https://api.details.so/mcp
     auth: oauth
     trust: untrusted

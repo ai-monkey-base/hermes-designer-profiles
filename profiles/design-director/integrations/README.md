@@ -1,6 +1,6 @@
 # Интеграции design-director
 
-- [HorizonX MCP](mcp/horizonx.yaml) включён в [конфигурацию директора](../config.yaml) для поиска шаблонов и эффектов, просмотра пакета, скачивания и экспорта. Там же заданы постоянные допуски восьми методов для автономных карточек. Нужен OAuth и действующий тариф HorizonX. [Подключение и проверка](../../../docs/MOTION_PROFILE_IMPROVEMENTS.md#подключение-horizonx).
+- [Details.so](mcp/details.yaml), [21st.dev](mcp/21st.yaml) и [HorizonX](mcp/horizonx.yaml) используются директором в [исследовании референсов сайта](../skills/motion-art-direction/REFERENCE_RESEARCH.md). [Конфигурация роли](../config.yaml) содержит точечные допуски поиска и просмотра. Подтверди подключение каждого сервиса в рабочей карточке. Отдельно согласуй расходные операции, включая скачивание и экспорт. [Подключение HorizonX](../../../docs/MOTION_PROFILE_IMPROVEMENTS.md#подключение-horizonx).
 - [OpenDesign MCP](mcp/open-design.yaml) для чтения локального прототипа.
 - [Playwright MCP](mcp/playwright.yaml) для публичных референсов и браузерной диагностики. Этот же фрагмент использует frontend-engineer. Манифест и lockfile находятся в `mcp/`, зависимости устанавливаются в `.studio/tools/playwright-mcp/` checkout студии.
 - [Design Discovery](plugins/design-discovery.yaml) для интерактивного выбора направления в Hermes Desktop.

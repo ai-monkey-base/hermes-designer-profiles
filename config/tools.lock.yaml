@@ -92,9 +92,9 @@ skills:
     source: https://github.com/21st-dev/skill
     revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
     license: Apache-2.0
-    tree_sha256: 6154c75ede092c4c0a6ade7eaf164c237a441c857689dbc173ced79f4d860295
+    tree_sha256: 952b565739adeb1901dbb2790ded27eeff32570354ca56f8cbdf75ab1f339742
     files:
-      SKILL.md: 8c0fdcf6a9223bf35ee0f09376ff7e31812d3bebae7bb814c022634892a2dee0
+      SKILL.md: 5bb70a1fb1db62467a3017368041280468a16ffdc1f8ca52684e8d871de72ad5
       LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
   21st-ui-build:
     role: frontend-engineer
@@ -257,9 +257,10 @@ skills:
     activation: kanban-skill
     source: profiles/design-director/skills/motion-art-direction
     files:
-      SKILL.md: 10ea927f5bfd84dfed7d72e6c1664e32f0470f1a1e023a48996d2579bedfe603
-      CONCEPT_REVIEW.md: 115824762325009dfc6323583f30b1ea61b3e1e400533ab19810562e16e140f2
-      INTERACTIVE.md: 8b39bb6da822c3a7a13ebdc9176151f66ea25816b8032cee94c7941ec01c6cef
+      SKILL.md: 671d648cde0249becf8a43a027f5b143c1804532b4c6463fb5f6b64b07db6dcd
+      CONCEPT_REVIEW.md: e75572e34ee01a06fea5e58da4e865e4f203a3b2e2fe243927f3fad26da7e86a
+      INTERACTIVE.md: d02fe8064b8f645440c4ebaa47801b92c0b807dfc530ad9064d0a0f7db901ef8
+      REFERENCE_RESEARCH.md: d80b2512f760015a59ed6b0bbcd49fa1f89af1264e08c43f953200e17a6eac2c
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill

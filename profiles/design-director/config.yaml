@@ -6,8 +6,27 @@ memory:
 plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
-  cli: [kanban, vision, file, mcp-horizonx]
+  cli: [kanban, vision, file, mcp-details, mcp-21st, mcp-horizonx]
 mcp_servers:
+  details:
+    enabled: true
+    url: https://api.details.so/mcp
+    auth: oauth
+    trust: untrusted
+    tools:
+      include: [search_inspirations, get_inspiration]
+      prompts: false
+      resources: false
+  21st:
+    enabled: true
+    url: https://21st.dev/api/mcp
+    headers:
+      x-api-key: "${STUDIO_21ST_API_KEY}"
+    trust: untrusted
+    tools:
+      include: [find, search, search_sites, get_component]
+      prompts: false
+      resources: false
   horizonx:
     enabled: true
     url: https://horizonx.so/api/mcp
@@ -18,11 +37,14 @@ mcp_servers:
       prompts: false
       resources: false
 command_allowlist:
+  - mcp:details/search_inspirations
+  - mcp:details/get_inspiration
+  - mcp:21st/find
+  - mcp:21st/search
+  - mcp:21st/search_sites
   - mcp:horizonx/get_quota
   - mcp:horizonx/browse_catalogue
   - mcp:horizonx/search_library
   - mcp:horizonx/get_library_item
-  - mcp:horizonx/download_library_item
   - mcp:horizonx/search_components
   - mcp:horizonx/get_component
-  - mcp:horizonx/export_component

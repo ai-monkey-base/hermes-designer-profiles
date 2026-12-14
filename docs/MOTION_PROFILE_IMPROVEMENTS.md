@@ -27,14 +27,14 @@
 
 ### Подключение HorizonX
 
-Поставка `design-director` включает HorizonX в `platform_toolsets.cli` и восемь точечных разрешений `mcp:horizonx/<метод>` в `command_allowlist`. Они действуют и в автономных карточках. Для доступа к каталогу войдите в аккаунт с действующим тарифом HorizonX. [Конфигурация роли](../profiles/design-director/config.yaml)
+Поставка `design-director` включает HorizonX в `platform_toolsets.cli` с точечными допусками поиска и просмотра в `command_allowlist`. Скачивание и экспорт требуют отдельного согласия. Для доступа к каталогу войдите в аккаунт с действующим тарифом HorizonX. [Конфигурация роли](../profiles/design-director/config.yaml)
 
 ```sh
 hermes -p design-director mcp login horizonx
 hermes -p design-director mcp test horizonx
 ```
 
-При обновлении Hermes сохраняет пользовательский `config.yaml`. Перенесите в него [запись HorizonX](../profiles/design-director/integrations/mcp/horizonx.yaml), добавьте `mcp-horizonx` к имеющимся MCP-селекторам вместо `no_mcp` или `mcp-getlayers` и объедините существующие допуски с восемью правилами из конфигурации роли. Удалите прежнюю запись `mcp_servers.getlayers`. Проверьте `search_library` в сессии директора по нейтральному описанию и вызовите `get_library_item` по возвращённому slug. Эти операции не расходуют квоту. Скачивание и экспорт используют квоту HorizonX, для Premium действуют подтверждения поставщика. [Методы и квоты HorizonX](https://horizonx.so/mcp) · [Hermes MCP v0.23.6](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/reference/mcp-config-reference.md).
+При обновлении Hermes сохраняет пользовательский `config.yaml`. Перенесите в него нужные [фрагменты MCP](../profiles/design-director/integrations/README.md), добавьте селекторы `mcp-details`, `mcp-21st` и `mcp-horizonx` к имеющимся CLI-наборам. Сверьте точечные допуски поиска с конфигурацией роли и снимите постоянные допуски HorizonX на скачивание и экспорт. После авторизации проверьте все три поиска в назначенной карточке директора по [порядку исследования](../profiles/design-director/skills/motion-art-direction/REFERENCE_RESEARCH.md). [Методы и квоты HorizonX](https://horizonx.so/mcp) · [Hermes MCP v0.23.6](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/reference/mcp-config-reference.md).
 
 ## Приёмка следующего круга
 
