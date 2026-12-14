@@ -287,7 +287,7 @@ npm ci --prefix .studio/tools/engineer-mcp --ignore-scripts
 npm ci --prefix .studio/tools/critic-mcp --ignore-scripts
 ```
 
-Для активных маршрутов подключите [Playwright](profiles/design-director/integrations/mcp/playwright.yaml) и [Context7](profiles/frontend-engineer/integrations/mcp/context7.yaml). Для публичного Context7 используйте endpoint без `headers`. У директора Explore работает через `search` и `search_sites` после подключения 21st. Для инженерного 21st Build используйте `.studio/tools/engineer-mcp/node_modules/.bin/21st` версии 1.18.1 из этого же lockfile.
+Для активных маршрутов подключите [Playwright](profiles/design-director/integrations/mcp/playwright.yaml) и [Context7](profiles/frontend-engineer/integrations/mcp/context7.yaml). Для публичного Context7 используйте endpoint без `headers`. Директор ищет референсы через нативный `find` 21st или методы поиска, объявленные подключённым сервером. Для инженерного 21st Build используйте `.studio/tools/engineer-mcp/node_modules/.bin/21st` версии 1.18.1 из этого же lockfile.
 
 ### Чистая установка review-files
 

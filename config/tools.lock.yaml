@@ -82,9 +82,9 @@ skills:
     source: https://github.com/21st-dev/skill
     revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
     license: Apache-2.0
-    tree_sha256: 85b74c881cf602e5ae561aa0ed6834a9e6778b7d4f45e1766b887ea6fef5b285
+    tree_sha256: 4024feafc4a5b09701521a11d8a0e73bebf738fe228485608d71da21db2b6566
     files:
-      SKILL.md: 394e3a3e0c9b323b3cba767f8d7d70cc3ee37fc01210279e89da390ad9e53cd9
+      SKILL.md: 4f29cea048948e2d953924da6a0b950dfde7fe24f82bcc4b3580c790225dab26
       LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
   21st-ui-explore:
     role: design-director
@@ -260,7 +260,7 @@ skills:
       SKILL.md: 671d648cde0249becf8a43a027f5b143c1804532b4c6463fb5f6b64b07db6dcd
       CONCEPT_REVIEW.md: e75572e34ee01a06fea5e58da4e865e4f203a3b2e2fe243927f3fad26da7e86a
       INTERACTIVE.md: d02fe8064b8f645440c4ebaa47801b92c0b807dfc530ad9064d0a0f7db901ef8
-      REFERENCE_RESEARCH.md: d80b2512f760015a59ed6b0bbcd49fa1f89af1264e08c43f953200e17a6eac2c
+      REFERENCE_RESEARCH.md: a5a9ae7dd7c324ad2f68ac94773a4a3d5081f1522517f32f020177b18bf1053f
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
