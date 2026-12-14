@@ -92,7 +92,7 @@ skills:
     source: https://github.com/21st-dev/skill
     revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
     license: Apache-2.0
-    tree_sha256: 952b565739adeb1901dbb2790ded27eeff32570354ca56f8cbdf75ab1f339742
+    tree_sha256: 8b4a2f1e4dbd7316d9bf601fea6fb21a4ca7cbedc4141354553d0538b63d33e5
     files:
       SKILL.md: 5bb70a1fb1db62467a3017368041280468a16ffdc1f8ca52684e8d871de72ad5
       LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
