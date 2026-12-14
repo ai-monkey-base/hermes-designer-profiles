@@ -34,7 +34,7 @@ hermes -p design-director mcp login horizonx
 hermes -p design-director mcp test horizonx
 ```
 
-При обновлении Hermes сохраняет пользовательский `config.yaml`. Перенесите в него нужные [фрагменты MCP](../profiles/design-director/integrations/README.md), добавьте селекторы `mcp-details`, `mcp-21st` и `mcp-horizonx` к имеющимся CLI-наборам. Сверьте точечные допуски поиска с конфигурацией роли и снимите постоянные допуски HorizonX на скачивание и экспорт. После авторизации проверьте все три поиска в назначенной карточке директора по [порядку исследования](../profiles/design-director/skills/motion-art-direction/REFERENCE_RESEARCH.md). [Методы и квоты HorizonX](https://horizonx.so/mcp) · [Hermes MCP v0.23.6](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/reference/mcp-config-reference.md).
+При обновлении Hermes сохраняет пользовательский `config.yaml`. Перенесите в него нужные [фрагменты MCP](../profiles/design-director/integrations/README.md), добавьте селекторы `mcp-details`, `mcp-21st` и `mcp-horizonx` к имеющимся CLI-наборам. Сверьте точечные допуски поиска с конфигурацией роли и снимите постоянные допуски HorizonX на скачивание и экспорт. После авторизации проверьте обязательные поиски 21st.dev и HorizonX в назначенной карточке директора. Поиск Details.so проверяйте при его выборе как дополнительного источника по [порядку исследования](../profiles/design-director/skills/motion-art-direction/REFERENCE_RESEARCH.md). [Методы и квоты HorizonX](https://horizonx.so/mcp) · [Hermes MCP v0.23.6](https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/reference/mcp-config-reference.md).
 
 ## Приёмка следующего круга
 
