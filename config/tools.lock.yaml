@@ -258,9 +258,9 @@ skills:
     source: profiles/design-director/skills/motion-art-direction
     files:
       SKILL.md: 671d648cde0249becf8a43a027f5b143c1804532b4c6463fb5f6b64b07db6dcd
-      CONCEPT_REVIEW.md: e75572e34ee01a06fea5e58da4e865e4f203a3b2e2fe243927f3fad26da7e86a
+      CONCEPT_REVIEW.md: 576258f4a3db6d5ec523f2e583bf4c706becd5ab167bf8a037ecd387c63c9e86
       INTERACTIVE.md: d02fe8064b8f645440c4ebaa47801b92c0b807dfc530ad9064d0a0f7db901ef8
-      REFERENCE_RESEARCH.md: 2204ccf5b352a7219a7d2253ec7b2566ddd63f96d1cbe0d7e36a9c8cc1c6c1cc
+      REFERENCE_RESEARCH.md: 35db5da94c4eab52ba7b155ea4d360dfc7dcaaa80be674aba99597acd9b29c37
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
