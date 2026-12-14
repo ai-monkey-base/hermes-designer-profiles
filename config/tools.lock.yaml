@@ -260,7 +260,7 @@ skills:
       SKILL.md: 671d648cde0249becf8a43a027f5b143c1804532b4c6463fb5f6b64b07db6dcd
       CONCEPT_REVIEW.md: e75572e34ee01a06fea5e58da4e865e4f203a3b2e2fe243927f3fad26da7e86a
       INTERACTIVE.md: d02fe8064b8f645440c4ebaa47801b92c0b807dfc530ad9064d0a0f7db901ef8
-      REFERENCE_RESEARCH.md: 4f491f2de0e73f588b558e56f9203f7c5afa61809a9f7243acdf355777bb4bc6
+      REFERENCE_RESEARCH.md: 567f8c8f82481fbcbc2fae6287fec6946f7d06fc26170de7800771cc5545e750
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
