@@ -156,3 +156,59 @@ test('the CLI used by Hermes blocks without the owner choice and passes after it
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an interview round requires comparable previews and returns the full chat text and panel choices', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-decisions-'));
+  try {
+    const path = join(dir, 'DECISIONS.json');
+    const value = plan();
+    const typography = value.decisions.find(item => item.id === 'typography');
+    const motion = value.decisions.find(item => item.id === 'motion');
+    for (const decision of [typography, motion]) {
+      decision.status = 'open';
+      for (const candidate of decision.candidates) {
+        candidate.label = candidate.observation;
+        candidate.preview = `https://example.test/preview/${decision.id}/${candidate.id}`;
+      }
+    }
+    typography.candidates[0].sample = 'Ночные находки';
+    typography.candidates[1].sample = 'Другой заголовок';
+    motion.candidates[0].action = 'Запустить демонстрацию';
+    motion.candidates[0].result = 'Видно лицо фигурки';
+    motion.candidates[1].action = 'Нажать кнопку осмотра';
+    const args = ['interview', path, context.board, context.root, context.round, context.revision, context.scope, 'typography', 'motion'];
+    const run = () => {
+      writeFileSync(path, JSON.stringify(value));
+      const { status, stdout, stderr } = spawnSync(process.execPath, [gate, ...args], { encoding: 'utf8' });
+      assert.equal(stderr, '');
+      return { status, data: JSON.parse(stdout) };
+    };
+    const incomplete = run();
+    assert.equal(incomplete.status, 1);
+    assert.match(incomplete.data.problems.join('\n'), /typography: compare the same sample/);
+    assert.match(incomplete.data.problems.join('\n'), /motion: b needs a verified action and visible result/);
+    assert.equal(incomplete.data.message, undefined);
+    assert.equal(incomplete.data.questions, undefined);
+
+    typography.candidates[1].sample = 'Ночные находки';
+    motion.candidates[1].result = 'Камера показывает боковой стык';
+    motion.recommendation = 'b';
+    const ready = run();
+    assert.equal(ready.status, 0);
+    assert.deepEqual(ready.data.questions.map(question => question.choices), [
+      ['a — Вариант a для typography', 'b — Вариант b для typography'],
+      ['b — Вариант b для motion', 'a — Вариант a для motion'],
+    ]);
+    for (const decision of [typography, motion]) {
+      for (const candidate of decision.candidates) {
+        assert.ok(ready.data.message.includes(candidate.source));
+        assert.ok(ready.data.message.includes(candidate.preview));
+        assert.ok(ready.data.message.includes(`${candidate.id} — ${candidate.label}`));
+      }
+    }
+    assert.ok(ready.data.message.includes('Ночные находки'));
+    assert.ok(ready.data.message.includes('Камера показывает боковой стык'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
