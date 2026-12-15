@@ -31,7 +31,7 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 072f2e7636ebb4747d74ab0c5eed774d4e3f1d11ef81b06aa8be9754713201ea
+      SKILL.md: 0ea92a08ab1ce51793bc1bac63fe1e9061f6c698d686cf849e3e0451698e4b6f
   visual-qa:
     role: design-critic
     activation: kanban-skill

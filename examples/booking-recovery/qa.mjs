@@ -15,7 +15,7 @@ const preview = await startPreview(site, 0, snapshot);
 const browser = await chromium.launch();
 const checks = [];
 try {
-  for (const [width, height, touch] of [[1440, 900, false], [390, 844, true], [320, 740, true]]) {
+  for (const [width, height, touch] of [[1440, 900, false], [834, 1112, true], [390, 844, true], [320, 740, true]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, reducedMotion: 'reduce' });
     const external = [];
     try {
@@ -35,22 +35,52 @@ try {
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
           const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
           assert.deepEqual(a11y.violations.map(violation => violation.id), []);
+          const slotBorders = page.locator('.slots .choice:has(input:enabled:not(:checked))');
+          const contrast = await slotBorders.evaluateAll(elements => {
+            const luminance = color => {
+              const channels = color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number);
+              return channels.map(value => value / 255)
+                .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+                .reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+            };
+            const background = luminance(getComputedStyle(document.documentElement).backgroundColor);
+            return elements.map(element => {
+              const border = luminance(getComputedStyle(element).borderTopColor);
+              return (Math.max(border, background) + .05) / (Math.min(border, background) + .05);
+            });
+          });
+          assert.ok(contrast.every(value => value >= 3), `Available slot boundary must reach 3:1: ${contrast}`);
         };
         try {
           await page.goto(new URL(`?scenario=${scenario}`, preview.url).href);
-          const day = page.getByLabel('День', { exact: true });
+          const day = page.getByRole('radio', { name: 'Пятница, 18 декабря' });
           const original = page.getByRole('radio', { name: /^10:30/ });
-          await day.selectOption('18');
+          await page.locator('.workshop img').evaluate(image => image.decode());
+          assert.ok(await page.locator('h1').evaluate(async title => {
+            const faces = await document.fonts.load('1em Prata', title.textContent);
+            return faces.some(face => face.family === 'Prata' && face.status === 'loaded');
+          }));
+          const actionBox = await button('Проверить бронь').boundingBox();
+          assert.ok(actionBox && actionBox.y + actionBox.height <= height, 'The first action fits without scrolling');
+          if (width <= 834) {
+            const photoBox = await page.locator('.workshop').boundingBox();
+            assert.ok(photoBox && photoBox.y > actionBox.y + actionBox.height, 'The form comes before the photo');
+          }
+          await layout();
+          await screenshot('start');
+          await pick(day);
           await pick(original);
           assert.equal(await original.isChecked(), true);
+          await screenshot('selection');
           await click(button('Проверить бронь'));
+          assert.equal(await page.locator('.progress [aria-current="step"]').innerText(), 'Проверка');
           assert.equal(await page.locator('#review-time').innerText(), '10:30');
           assert.equal(await page.locator('#review-day').innerText(), 'Пятница, 18 декабря');
           assert.equal(await page.locator('#done').isVisible(), false);
           await layout();
           await screenshot('review');
           await click(button('Изменить время'));
-          assert.equal(await day.inputValue(), '18');
+          assert.equal(await day.isChecked(), true);
           assert.equal(await original.isChecked(), true);
           assert.equal(await original.evaluate(element => element === document.activeElement), true);
           await click(button('Проверить бронь'));
@@ -59,7 +89,8 @@ try {
             const notice = page.locator('#notice');
             assert.match(await notice.innerText(), /10:30 уже занято/);
             assert.equal(await notice.evaluate(element => element === document.activeElement), true);
-            assert.equal(await day.inputValue(), '18');
+            assert.equal(await day.isChecked(), true);
+            assert.equal(await page.locator('.progress [aria-current="step"]').innerText(), 'Время');
             assert.equal(await original.isDisabled(), true);
             assert.equal(await original.isChecked(), false);
             assert.equal(await page.locator('#done').isVisible(), false);
@@ -74,6 +105,7 @@ try {
           }
           const time = scenario === 'conflict' ? '12:00' : '10:30';
           assert.equal(await page.locator('#receipt').innerText(), `Пятница, 18 декабря, ${time} МСК.`);
+          assert.equal(await page.locator('.progress [aria-current="step"]').innerText(), 'Готово');
           assert.equal(await page.evaluate(() => document.activeElement.id), 'done-title');
           await layout();
           await screenshot('done');

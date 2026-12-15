@@ -1,4 +1,6 @@
 require 'pathname'
+require 'rbconfig'
+require 'securerandom'
 require 'tempfile'
 require 'yaml'
 
@@ -8,9 +10,12 @@ GRANTS = READ_TOOLS.map { |tool| "mcp:#{ALIAS}/#{tool}" }.freeze
 DISABLED = %w[terminal file browser code_execution computer_use desktop vision video].freeze
 SKILL_ROOTS = %w[hallmark-audit impeccable-critique review-animations web-design-guidelines].freeze
 
-home_arg, action, *artifacts = ARGV
-unless home_arg && %w[restrict open close].include?(action) && (action == 'open' ? !artifacts.empty? : artifacts.empty?)
-  abort 'Usage: ruby scripts/studio-review-access.rb <HERMES_HOME> restrict|close OR <HERMES_HOME> open <review.json|package.json> [...]'
+home_arg, action, board, task, *arguments = ARGV
+valid_owner = board&.match?(/\A[a-z0-9][a-z0-9_-]*\z/) && task&.match?(/\At_[a-z0-9]+\z/)
+unless home_arg && (%w[open serve].include?(action) && valid_owner && !arguments.empty? ||
+                    action == 'close' && valid_owner && arguments.empty? ||
+                    action == 'restrict' && board.nil?)
+  abort 'Usage: studio-review-access.rb <HERMES_HOME> restrict | open <board> <task-id> <review.json|package.json> [...] | close <board> <task-id>'
 end
 
 home = Pathname(home_arg).realpath
@@ -19,10 +24,23 @@ config = critic.join('config.yaml')
 abort 'Expected the named design-critic profile' unless config.file? && config.realpath == config
 
 File.open(critic.join('.studio-review-access.lock'), File::RDWR | File::CREAT, 0600) do |lock|
-  lock.flock(File::LOCK_EX)
+  if action == 'serve'
+    lock.flock(File::LOCK_SH)
+  else
+    abort 'A scoped review session is still connected' unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+  end
   before = config.binread
   data = YAML.safe_load(before, aliases: true)
   servers = data['mcp_servers'] ||= {}
+  scoped = servers[ALIAS]
+  if action == 'serve'
+    abort 'Scoped review requires the assigned managed Kanban card' unless
+      ENV['STUDIO_REVIEW_BOARD'] == board && ENV['STUDIO_REVIEW_TASK'] == task &&
+      ENV['STUDIO_REVIEW_RUN']&.match?(/\A[1-9][0-9]*\z/)
+    abort 'Scoped review access expired' unless scoped && scoped['args'].drop(3) == [board, task, *arguments]
+    _token, command, *dirs = arguments
+    exit(system(command, '--read-only', '--confine-roots', *dirs) ? 0 : 1)
+  end
   approvals = data['command_allowlist'] || []
   approvals = YAML.safe_load(approvals) if approvals.is_a?(String)
   abort 'Expected a list in command_allowlist' unless approvals.is_a?(Array) && approvals.all? { |item| item.is_a?(String) }
@@ -37,7 +55,7 @@ File.open(critic.join('.studio-review-access.lock'), File::RDWR | File::CREAT, 0
     marker = Pathname(home.join('studio-review-sources.path').read.strip)
     abort 'Expected an absolute Studio review root' unless marker.absolute?
     root = marker.realpath
-    dirs = artifacts.map do |artifact|
+    dirs = arguments.map do |artifact|
       path = Pathname(artifact).expand_path
       abort "Expected a published review or asset receipt: #{path}" unless
         %w[review.json package.json].include?(path.basename.to_s) && path.file? && path.realpath == path
@@ -51,13 +69,18 @@ File.open(critic.join('.studio-review-access.lock'), File::RDWR | File::CREAT, 0
     abort 'Configure the local review-files executable first' unless base['enabled'] && command.absolute? && File.executable?(command)
     skills = SKILL_ROOTS.map { |name| critic.join('skills', name) }.select(&:directory?).map(&:to_s)
     servers[ALIAS] = {
-      'enabled' => true, 'command' => command.to_s,
-      'args' => ['--read-only', '--confine-roots'] + (dirs + skills).uniq,
+      'enabled' => true, 'command' => RbConfig.ruby,
+      'args' => [File.realpath(__FILE__), home.to_s, 'serve', board, task, SecureRandom.hex(16),
+                 command.to_s, *(dirs + skills).uniq],
+      'env' => { 'STUDIO_REVIEW_BOARD' => '${HERMES_KANBAN_BOARD}', 'STUDIO_REVIEW_TASK' => '${HERMES_KANBAN_TASK}',
+                 'STUDIO_REVIEW_RUN' => '${HERMES_KANBAN_RUN_ID}' },
       'trust' => 'untrusted', 'tools' => { 'include' => READ_TOOLS, 'prompts' => false, 'resources' => false }
     }
     data['command_allowlist'] = approvals | GRANTS
     surfaces['cli'] = ['kanban', "mcp-#{ALIAS}"]
   elsif action == 'close'
+    abort 'Scoped review belongs to a different card or an older access setup' unless scoped &&
+      scoped['args'][2, 3] == ['serve', board, task]
     servers.delete(ALIAS)
     data['command_allowlist'] = approvals - GRANTS
   elsif servers.key?(ALIAS)

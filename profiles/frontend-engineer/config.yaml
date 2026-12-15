@@ -7,3 +7,17 @@ plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
   cli: [terminal, file, kanban, no_mcp]
+command_allowlist:
+  - mcp:playwright/browser_navigate
+  - mcp:playwright/browser_snapshot
+  - mcp:playwright/browser_take_screenshot
+  - mcp:playwright/browser_press_key
+  - mcp:playwright/browser_resize
+  - mcp:playwright/browser_close
+  - mcp:context7/resolve-library-id
+  - mcp:context7/query-docs
+  - mcp:project-files/read_text_file
+  - mcp:project-files/read_multiple_files
+  - mcp:project-files/read_media_file
+  - mcp:project-files/list_directory
+  - mcp:project-files/search_files

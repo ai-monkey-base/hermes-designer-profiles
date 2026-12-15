@@ -9,3 +9,9 @@ platform_toolsets:
   cli: [kanban, vision, file, terminal, image_gen, no_mcp]
 image_gen:
   provider: openai-codex
+command_allowlist:
+  - mcp:project-files/read_text_file
+  - mcp:project-files/read_multiple_files
+  - mcp:project-files/read_media_file
+  - mcp:project-files/list_directory
+  - mcp:project-files/search_files

@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 import { publishRecording } from '../../../qa/motion-scenes.mjs';
 import { buildDigest, readBuild, snapshotDigest, startPreview } from '../../../qa/preview.mjs';
 import { proveBuild, readCommittedFile } from '../../../qa/build-provenance.mjs';
-import { captureReviewCoverage } from '../../../qa/review-coverage.mjs';
+import { auditReviewState, captureReviewCoverage, reviewPage, reviewViewports } from '../../../qa/review-coverage.mjs';
 import { publishReviewSnapshot, readReviewBrief, resolveReviewSourcesRoot } from '../../../qa/review-snapshot.mjs';
 
 const [input, label = 'p2-fastening', gitSha] = process.argv.slice(2);
@@ -35,21 +35,20 @@ if (gitSha) {
   });
   assert.equal(result.build_proof.build_sha256, build_sha256, 'Git build changed before QA');
 }
-const viewports = [['desktop', 1440, 900], ['mobile', 390, 844]];
+const recordingViewports = reviewViewports.filter(([name]) => ['desktop', 'mobile'].includes(name));
+const viewports = gitSha ? reviewViewports : recordingViewports;
+const touchViewport = name => ['tablet', 'mobile', 'narrow'].includes(name);
 const stages = ['overview', 'detail', 'layers'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const preview = await startPreview(build, 0, snapshot);
 
 async function recordPage(browser, viewport, preference = 'reduce', { record = false, noWebGL = false, javaScriptEnabled = true } = {}) {
   const [name, width, height] = viewport;
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: name === 'mobile', javaScriptEnabled,
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touchViewport(name), javaScriptEnabled,
+    serviceWorkers: 'block',
     reducedMotion: preference, ...(record && { recordVideo: { dir: output } }) });
-  const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('response', response => {
-    if (!response.ok()) errors.push(`${response.status()} ${response.url()}`);
-  });
+  const page = await reviewPage(context, new URL(preview.url), errors);
   page.setDefaultTimeout(7500);
   if (noWebGL) await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -106,7 +105,7 @@ async function staticRun(browser, viewport, noWebGL = false) {
     }
     const captions = {};
     for (const stage of stages) {
-      await show(stage, page, name === 'mobile');
+      await show(stage, page, touchViewport(name));
       await page.waitForFunction(stage => {
         const poster = document.querySelector('#story-poster');
         return poster.currentSrc.endsWith(`/${stage}.webp`) && poster.complete && poster.naturalWidth > 0;
@@ -199,13 +198,23 @@ async function checkLighting(browser, viewport) {
 
 async function liveRun(browser, viewport, preference, expected) {
   const [name, width] = viewport;
-  const touch = name === 'mobile';
+  const touch = touchViewport(name);
   const reduce = preference === 'reduce';
   const mode = reduce ? 'reduce' : 'normal';
   const prefix = `${name}-${mode}`;
-  const { page, context, errors } = await recordPage(browser, viewport, preference, { record: true });
+  const record = recordingViewports.includes(viewport);
+  const { page, context, errors } = await recordPage(browser, viewport, preference, { record });
   const video = page.video();
   const observations = [];
+  const review_states = [];
+  const audit = async step => {
+    if (!gitSha) return;
+    const frame = `${prefix}-${step}-page`;
+    const path = join(output, `${frame}.png`);
+    await page.screenshot({ path, animations: 'disabled' });
+    result.screenshots[frame] = path;
+    review_states.push({ frame, audit: await auditReviewState(page, frame) });
+  };
   const canvas = page.locator('#study[data-renderer="webgl"] canvas');
   const frames = () => canvas.getAttribute('data-frames').then(Number);
   const settled = value => page.waitForFunction(value => {
@@ -229,6 +238,7 @@ async function liveRun(browser, viewport, preference, expected) {
     await settled('0.250');
     assert.deepEqual(await readCaption(page), expected.overview);
     const overview = await capture(canvas, `${prefix}-overview`);
+    await audit('overview');
     await show('detail', page, touch);
     observations.push({ input: touch ? 'tap' : 'Enter', action: 'detail', observed_spread: .25 });
     assert.deepEqual(await readCaption(page), expected.detail);
@@ -274,6 +284,7 @@ async function liveRun(browser, viewport, preference, expected) {
     const layers = await capture(canvas, `${prefix}-layers`);
     assert.notEqual(layers, detail, 'The separated assembly must have different rendered pixels');
     observations.at(-1).settled_spread = 1;
+    await audit('layers');
 
     const idleBefore = await frames();
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 600)));
@@ -288,6 +299,7 @@ async function liveRun(browser, viewport, preference, expected) {
     await imageReady(page);
     assert.equal(await canvas.count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'story-toggle');
+    await audit('returned');
     const after = await resources(page);
     const sceneFiles = after.filter(({ path }) => /^assets\/scene-/.test(path));
     assert.equal(sceneFiles.length, 1, 'Expected one lazy WebGL scene chunk');
@@ -298,11 +310,11 @@ async function liveRun(browser, viewport, preference, expected) {
     report = { input: touch ? 'touch tap' : 'Enter', normal_accent_spread: accent, idle_draws: idleDraws,
       reduced_instant: reduce && motionAtInput.spread === 1 && !motionAtInput.moving,
       first_poster: before.find(({ path }) => path === 'posters/overview.webp'),
-      initial_js_bytes: startupJs, before_activation: before, through_return: after };
+      initial_js_bytes: startupJs, before_activation: before, through_return: after, review_states };
   } finally {
     await context.close();
   }
-  report.recording = await publishRecording(video, result, output, `${prefix}-live`, observations);
+  if (record) report.recording = await publishRecording(video, result, output, `${prefix}-live`, observations);
   return report;
 }
 
@@ -391,13 +403,14 @@ try {
   try {
     for (const viewport of viewports) {
       const staticA = await staticRun(browser, viewport);
-      result.checks.push({ viewport: viewport[0], width: viewport[1], height: viewport[2], staticA,
-        normal: await liveRun(browser, viewport, 'no-preference', staticA.captions),
-        reduced_motion: await liveRun(browser, viewport, 'reduce', staticA.captions), status: 'PASS' });
+      const normal = await liveRun(browser, viewport, 'no-preference', staticA.captions);
+      const reduced_motion = await liveRun(browser, viewport, 'reduce', staticA.captions);
+      result.checks.push({ viewport: viewport[0], width: viewport[1], height: viewport[2], staticA, normal, reduced_motion,
+        review_states: [...normal.review_states, ...reduced_motion.review_states], status: 'PASS' });
     }
-    result.without_webgl = await staticRun(browser, viewports[1], true);
+    result.without_webgl = await staticRun(browser, recordingViewports[1], true);
     result.lighting = {};
-    for (const viewport of viewports) result.lighting[viewport[0]] = await checkLighting(browser, viewport);
+    for (const viewport of recordingViewports) result.lighting[viewport[0]] = await checkLighting(browser, viewport);
     result.context_loss = await checkContextLoss(browser);
     result.reduced_interruption = await checkReducedInterruption(browser);
     const { page, context, errors } = await recordPage(browser, ['narrow', 320, 740], 'reduce', { javaScriptEnabled: false });

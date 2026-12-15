@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { buildDigest, readBuild, snapshotDigest, startPreview } from '../../../qa/preview.mjs';
-import { readMotionSpec } from '../../../qa/motion-scenes.mjs';
+import { readMotionSpec, settledPosition } from '../../../qa/motion-scenes.mjs';
 import { swipeTouch } from '../../../qa/touch-input.mjs';
 
 const [build, evidenceDir, motionSpec] = process.argv.slice(2);
@@ -40,22 +40,6 @@ async function waitMotion(page, driver, timeline) {
     return atlas.hasAttribute('data-runtime-ready') && activeScroll === driver && activeTimeline === timeline &&
       atlas.querySelectorAll(':scope > .pin-spacer').length === (timeline === 'gsap' ? 1 : 0);
   }, { driver, timeline });
-}
-
-function settledPosition(page) {
-  return page.evaluate(() => new Promise((resolve, reject) => {
-    let previous = scrollY;
-    let steady = 0;
-    let remaining = 240;
-    const sample = () => {
-      steady = scrollY === previous ? steady + 1 : 0;
-      previous = scrollY;
-      if (steady >= 8) resolve(scrollY);
-      else if (--remaining === 0) reject(new Error('Scroll did not settle'));
-      else requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  }));
 }
 
 function chapterBounds(page) {

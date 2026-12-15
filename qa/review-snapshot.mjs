@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { buildFiles, readBuild, snapshotDigest } from './preview.mjs';
-import { parseMotionSpec } from './motion-scenes.mjs';
+import { parseJourneySpec, parseMotionSpec } from './motion-scenes.mjs';
 import { verifyBuildProof } from './build-provenance.mjs';
-import { verifyReviewCoverage } from './review-coverage.mjs';
+import { reviewViewports, verifyReviewAudit, verifyReviewCoverage } from './review-coverage.mjs';
 
 const sourceExtensions = new Set(['.css', '.html', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.svg']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -139,7 +139,7 @@ export async function publishVisualPackage(root, { receipt, root: packageRoot, m
 }
 
 export async function publishReviewSnapshot(root, output, input, files, qa, visualPackage,
-  { brief, motionSpec, conceptSpec, assetsDoc } = {}) {
+  { brief, motionSpec, journeySpec, conceptSpec, assetsDoc } = {}) {
   await mkdir(root, { recursive: true });
   const path = join(await realpath(root), basename(output));
   const temp = await mkdtemp(join(root, '.pending-'));
@@ -180,6 +180,7 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
       media: { screenshots: screenshotFiles, recordings: recordingFiles },
       ...(brief && { briefs }),
       ...(motionSpec && { motion_spec: await publish('motion-scenes.json', motionSpec) }),
+      ...(journeySpec && { journey_spec: await publish('journeys.json', journeySpec) }),
       ...(conceptSpec && { concept_spec: await publish('concept-spec.json', conceptSpec) }),
       ...(assetManifest && {
         package_manifest_path: assetManifest.path,
@@ -213,7 +214,7 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
   }
 }
 
-export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, buildHash, sourceCheckout = process.cwd() } = {}) {
+export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, buildHash, sourceCheckout = process.cwd(), axeReview } = {}) {
   const directory = await realpath(dirname(file));
   const { qa_report_sha256: reportHash, ...manifest } = JSON.parse(await readFile(file, 'utf8'));
   const read = entry => readPackageFile(entry, directory);
@@ -230,7 +231,7 @@ export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, 
   assert.equal(snapshotDigest(build), manifest.build_sha256, 'Frozen build digest changed');
   if (buildHash) assert.equal(manifest.build_sha256, buildHash, 'Build SHA-256 differs from the engineering card');
   for (const entry of manifest.files) await read({ ...entry, path: join(directory, entry.path) });
-  for (const spec of [manifest.motion_spec, manifest.concept_spec].filter(Boolean)) await read(spec);
+  for (const spec of [manifest.motion_spec, manifest.journey_spec, manifest.concept_spec].filter(Boolean)) await read(spec);
   if (manifest.package_manifest_path) {
     await read({ path: manifest.package_manifest_path, sha256: manifest.package_manifest_sha256 });
   }
@@ -263,26 +264,51 @@ export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, 
     assert.deepEqual(report.build_proof, manifest.build_proof, 'QA and review differ on build provenance');
     await verifyBuildProof(manifest.build_proof, gitRevision, buildHash ?? manifest.build_sha256, sourceCheckout);
     assert.deepEqual(report.review_coverage, manifest.review_coverage, 'QA and review differ on viewport evidence');
-    verifyReviewCoverage(manifest.review_coverage, manifest.screenshots);
+    if (axeReview) {
+      assert.equal(axeReview.qa_report_sha256, reportHash, 'Axe review is for a different QA report');
+      assert.ok(Array.isArray(axeReview.findings) && axeReview.findings.every(finding =>
+        typeof finding.observation === 'string' && finding.observation.trim()), 'Axe review requires observations');
+    }
+    verifyReviewCoverage(manifest.review_coverage, manifest.screenshots, axeReview);
     assert.ok(manifest.media && manifest.briefs && Object.keys(manifest.screenshots).length,
       'Final review requires briefs and hashed media');
     assert.notEqual(report.stage, 'concept-preview', 'A concept preview is not a production candidate');
     assert.ok(report.checks.length && report.checks.every(check => check.status === 'PASS'),
       'Every published viewport must pass');
+    const verifyState = ({ frame, audit }) => {
+      assert.ok(frame && manifest.screenshots[frame], `Missing reported state frame: ${frame}`);
+      verifyReviewAudit(audit, frame, axeReview);
+    };
+    for (const check of report.checks) check.review_states?.forEach(verifyState);
+    if (manifest.journey_spec) {
+      const journeys = parseJourneySpec(await read(manifest.journey_spec));
+      for (const [viewport] of reviewViewports) {
+        const check = report.checks.find(check => check.viewport === viewport);
+        for (const { id, steps } of journeys) {
+          for (const mode of ['no-preference', 'reduce']) {
+            const evidence = check?.journeys?.find(journey => journey.id === id && journey.mode === mode);
+            assert.equal(evidence?.steps?.length, steps.length, `Missing ${id} journey evidence on ${viewport} (${mode})`);
+            evidence.steps.forEach(verifyState);
+          }
+        }
+      }
+    }
     if (manifest.motion_spec) {
       const scenes = parseMotionSpec(await read(manifest.motion_spec));
-      for (const viewport of ['desktop', 'mobile']) {
+      for (const [viewport] of reviewViewports) {
         const check = report.checks.find(check => check.viewport === viewport);
         for (const { id, record, followUp } of scenes) {
           const scene = check?.journey?.motion_scenes?.find(scene => scene.id === id);
           assert.ok(scene, `Missing ${id} motion evidence on ${viewport}`);
           for (const mode of ['normal', 'reduce']) {
-            const audit = scene[mode]?.audit;
-            assert.equal(audit?.horizontal_overflow, false, `Missing passing motion layout for ${id} on ${viewport} (${mode})`);
-            assert.deepEqual(audit.axe?.violations, [], `Missing passing motion axe audit for ${id} on ${viewport} (${mode})`);
+            const state = scene[mode];
+            assert.ok(state, `Missing ${id} motion state on ${viewport} (${mode})`);
+            verifyState({ frame: state.after, audit: state.audit });
+            assert.equal(state.follow_up?.length, followUp.length, `Missing ${id} follow-up evidence on ${viewport} (${mode})`);
+            state.follow_up.forEach(verifyState);
           }
           const frames = [scene.normal.before, scene.normal.accent?.key, scene.normal.after, scene.reduce.before, scene.reduce.after];
-          if (record) {
+          if (record && ['desktop', 'mobile'].includes(viewport)) {
             const recording = scene.normal.recording;
             assert.ok(manifest.recordings?.[recording?.clip] && recording.actions.length === 1 + followUp.length,
               `Missing ${id} recording or return evidence on ${viewport}`);

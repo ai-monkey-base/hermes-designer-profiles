@@ -39,6 +39,55 @@ export function parseConceptSpec(bytes) {
   return frames;
 }
 
+async function paintedShare(page, before, after) {
+  return page.evaluate(async buffers => {
+    const [first, second] = await Promise.all(buffers.map(async buffer => {
+      const bytes = Uint8Array.from(atob(buffer), letter => letter.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      image.close();
+      return data;
+    }));
+    let changed = 0;
+    for (let i = 0; i < first.length; i += 4) {
+      for (let channel = 0; channel < 4; channel++) {
+        if (Math.abs(first[i + channel] - second[i + channel]) < 8) continue;
+        changed++;
+        break;
+      }
+    }
+    return changed / (first.length / 4);
+  }, [before, after].map(buffer => buffer.toString('base64')));
+}
+
+async function inspectPaint(page, locator, selector, clip, textOnly = false) {
+  const screenshot = () => page.screenshot({ clip, scale: 'css', animations: 'disabled', caret: 'hide' });
+  const painted = await screenshot();
+  const property = textOnly ? '-webkit-text-fill-color' : 'opacity';
+  const values = await locator.evaluate((element, { property, textOnly }) => {
+    const targets = textOnly ? [element, ...element.querySelectorAll('*')] : [element];
+    return targets.map(target => {
+      const previous = [target.style.getPropertyValue(property), target.style.getPropertyPriority(property)];
+      target.style.setProperty(property, textOnly ? 'transparent' : '0', 'important');
+      return previous;
+    });
+  }, { property, textOnly });
+  try {
+    const hidden = await screenshot();
+    const share = await paintedShare(page, painted, hidden);
+    assert.ok(share >= (textOnly ? 0.05 : 0.25), `${selector}: covered or paints too little visible ${textOnly ? 'text' : 'area'}`);
+    return share;
+  } finally {
+    await locator.evaluate((element, { property, textOnly, values }) => {
+      const targets = textOnly ? [element, ...element.querySelectorAll('*')] : [element];
+      targets.forEach((target, i) => target.style.setProperty(property, ...values[i]));
+    }, { property, textOnly, values });
+  }
+}
+
 export async function inspectConceptFrame(page, frame) {
   const images = [];
   const positions = [];
@@ -69,26 +118,20 @@ export async function inspectConceptFrame(page, frame) {
       `${selector}: clipped, hidden or covered in the first frame`);
     assert.ok(observed.box.every((value, i) => Math.abs(value - box[i]) <= tolerance),
       `${selector}: box ${observed.box} differs from expected ${box} ±${tolerance}px`);
-    // Hit testing ignores pointer-events:none. Compare actual painted pixels with the
-    // element hidden in place to also detect complete visual occlusion by those layers.
+    // Hit testing ignores pointer-events:none. Inspect text separately from the control's background.
     const [x, y, width, height] = observed.box;
-    const clip = { x, y, width: Math.min(width, page.viewportSize().width - x),
-      height: Math.min(height, page.viewportSize().height - y) };
-    const painted = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
-    const opacity = await locator.evaluate(element => {
-      const property = [element.style.opacity, element.style.getPropertyPriority('opacity')];
-      element.style.setProperty('opacity', '0', 'important');
-      return property;
+    const text = await locator.evaluate(element => {
+      if (!(element.innerText ?? '').trim()) return null;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return rect.width && rect.height ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
     });
-    try {
-      const hidden = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' });
-      assert.ok(!painted.equals(hidden), `${selector}: covered or paints no visible pixels`);
-    } finally {
-      await locator.evaluate((element, [value, priority]) => {
-        element.style.setProperty('opacity', value, priority);
-      }, opacity);
-    }
+    const limit = rect => ({ ...rect, width: Math.min(rect.width, page.viewportSize().width - rect.x),
+      height: Math.min(rect.height, page.viewportSize().height - rect.y) });
     if (!source) {
+      if (text) observed.text_painted_share = await inspectPaint(page, locator, selector, limit(text), true);
+      else observed.painted_share = await inspectPaint(page, locator, selector, limit({ x, y, width, height }));
       positions.push({ selector, ...observed });
       continue;
     }
@@ -112,6 +155,7 @@ export async function inspectConceptFrame(page, frame) {
     assert.deepEqual(image.natural, requirement.natural, `${selector}: unexpected natural size`);
     assert.equal(observed.fit, requirement.fit, `${selector}: unexpected object-fit`);
     assert.equal(observed.position, requirement.position, `${selector}: unexpected object-position`);
+    observed.painted_share = await inspectPaint(page, locator, selector, limit({ x, y, width, height }));
     images.push({ selector, ...observed, ...image });
   }
   for (const font of frame.fonts ?? []) {

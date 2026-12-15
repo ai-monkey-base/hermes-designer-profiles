@@ -4,7 +4,7 @@ import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { swipeTouch } from './touch-input.mjs';
-import { auditReviewState } from './review-coverage.mjs';
+import { auditReviewState, reviewPage } from './review-coverage.mjs';
 
 const exec = promisify(execFile);
 
@@ -104,6 +104,30 @@ async function trigger(page, action, hasTouch) {
   return 'click';
 }
 
+export function settledPosition(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    let previous = scrollY;
+    let steady = 0;
+    let remaining = 240;
+    const sample = () => {
+      steady = scrollY === previous ? steady + 1 : 0;
+      previous = scrollY;
+      if (steady >= 8) resolve(scrollY);
+      else if (--remaining === 0) reject(new Error('Scroll did not settle'));
+      else requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }));
+}
+
+async function waitForSettledState(page, state, description, input) {
+  await waitForState(page, state, description);
+  if (input === 'wheel' || input === 'swipe') {
+    await settledPosition(page);
+    assert.ok(await page.evaluate(hasState, state), `${description} after scroll settled`);
+  }
+}
+
 function animationState({ selector, animation: name, hold, expectIdle, expectActive }) {
   const element = document.querySelector(selector);
   if (!element?.checkVisibility()) return expectIdle || false;
@@ -193,15 +217,8 @@ async function inspectScene(browser, result, output, scene, viewport, preference
   let recorded;
   context.setDefaultTimeout(timeout);
   try {
-    const site = new URL(result.preview_url).origin;
-    await context.route('**/*', route => {
-      const request = route.request();
-      if (new URL(request.url()).origin === site && ['GET', 'HEAD'].includes(request.method())) return route.continue();
-      errors.push(`Unexpected request: ${request.method()} ${new URL(request.url()).origin}`);
-      return route.abort();
-    });
-    const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
+    const site = new URL(result.preview_url);
+    const page = await reviewPage(context, site, errors);
     const response = await page.goto(new URL(scene.path, site).href);
     assert.ok(response?.ok(), `Could not open ${scene.path}`);
     await page.evaluate(() => document.fonts.ready);
@@ -232,12 +249,12 @@ async function inspectScene(browser, result, output, scene, viewport, preference
       } else {
         await waitForState(page, scene.accent, 'Live accent was never visible');
       }
-      await waitForState(page, finalState, 'Live final state was never visible');
+      await waitForSettledState(page, finalState, 'Live final state was never visible', input);
       const observations = [{ input, expect: finalState, elapsed_ms: Math.round(performance.now() - started) }];
       for (const step of scene.followUp) {
         const start = performance.now();
         const input = await trigger(page, hasTouch && step.mobileAction ? step.mobileAction : step.action, hasTouch);
-        await waitForState(page, step.expect, 'Follow-up state was never visible');
+        await waitForSettledState(page, step.expect, 'Follow-up state was never visible', input);
         const elapsed = Math.round(performance.now() - start);
         const frame = await save(`follow-up-${observations.length}`);
         observations.push({ input, expect: step.expect, elapsed_ms: elapsed, frame });
@@ -250,7 +267,7 @@ async function inspectScene(browser, result, output, scene, viewport, preference
       const reducedAccent = mode === 'reduce' ? await watchReducedAccent(page, scene.accent) : undefined;
       const input = await trigger(page, action, hasTouch);
       const accent = mode === 'normal' ? await captureAccent(page, scene.accent, save) : undefined;
-      await waitForState(page, finalState, 'Final state was never visible');
+      await waitForSettledState(page, finalState, 'Final state was never visible', input);
       if (scene.accent.animation && mode === 'normal') {
         await (await page.waitForFunction(animationState, { ...scene.accent, expectIdle: true })).dispose();
       }
@@ -262,8 +279,17 @@ async function inspectScene(browser, result, output, scene, viewport, preference
       }
       const audit = result.git_sha && await auditReviewState(page, `${scene.id} ${name} ${mode} final state`);
       assert.ok(await page.evaluate(hasState, finalState), 'Final state ended before the screenshot completed');
+      const follow_up = [];
+      if (result.git_sha) {
+        for (const step of scene.followUp) {
+          const input = await trigger(page, hasTouch && step.mobileAction ? step.mobileAction : step.action, hasTouch);
+          await waitForSettledState(page, step.expect, 'Follow-up state was never visible', input);
+          const frame = await save(`step-${follow_up.length + 1}`);
+          follow_up.push({ input, frame, audit: await auditReviewState(page, frame) });
+        }
+      }
       assert.deepEqual(errors, [], 'Browser errors or unexpected network requests');
-      return { input, before, ...(accent && { accent }), after, final_state: finalState, ...(audit && { audit }) };
+      return { input, before, ...(accent && { accent }), after, final_state: finalState, ...(audit && { audit, follow_up }) };
     }
   } finally {
     await context.close();
@@ -273,7 +299,7 @@ async function inspectScene(browser, result, output, scene, viewport, preference
 
 export async function inspectMotionScenes(browser, result, output, scenes, viewports) {
   for (const [name, width, height] of viewports) {
-    const viewport = { name, width, height, hasTouch: name === 'mobile' };
+    const viewport = { name, width, height, hasTouch: ['mobile', 'narrow'].includes(name) };
     const motionScenes = [];
     const check = { viewport: name, width, height, status: 'PASS', journey: { motion_scenes: motionScenes } };
     for (const scene of scenes) {
@@ -281,7 +307,7 @@ export async function inspectMotionScenes(browser, result, output, scenes, viewp
       for (const [mode, preference] of [['normal', 'no-preference'], ['reduce', 'reduce']]) {
         try {
           evidence[mode] = await inspectScene(browser, result, output, scene, viewport, preference);
-          if (mode === 'normal' && scene.record) {
+          if (mode === 'normal' && scene.record && ['desktop', 'mobile'].includes(name)) {
             evidence[mode].recording = await inspectScene(browser, result, output, scene, viewport, preference, true);
           }
         } catch (error) {
@@ -296,6 +322,63 @@ export async function inspectMotionScenes(browser, result, output, scenes, viewp
       browser_verified: motionScenes.every(scene => !scene.reduce.error),
       scope: 'declared motion scenes',
     };
+    result.checks.push(check);
+  }
+}
+
+export function parseJourneySpec(bytes) {
+  const { journeys } = JSON.parse(bytes);
+  assert.ok(Array.isArray(journeys) && journeys.length, 'Journey spec requires a nonempty journeys array');
+  const seen = new Set();
+  for (const journey of journeys) {
+    const { id, path = '/', before, steps } = journey;
+    assert.ok(typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(id) && !seen.has(id), 'Each journey needs a unique short ID');
+    assert.ok(sitePath(path) && validCheck(before) && Array.isArray(steps) && steps.length &&
+      steps.every(step => ['click', 'press'].includes(step?.action?.type) && validAction(step.action) && validCheck(step.expect)),
+    `${id}: declare a same-site path, initial state and click/press steps with expected states`);
+    seen.add(id);
+  }
+  return journeys;
+}
+
+export async function inspectJourneys(browser, result, output, journeys, viewports) {
+  const site = new URL(result.preview_url);
+  for (const [viewport, width, height] of viewports) {
+    const hasTouch = ['tablet', 'mobile', 'narrow'].includes(viewport);
+    const journeysEvidence = [];
+    const check = { viewport, width, height, status: 'PASS', journeys: journeysEvidence };
+    for (const { id, path = '/', before, steps } of journeys) {
+      for (const mode of ['no-preference', 'reduce']) {
+        const context = await browser.newContext({ viewport: { width, height }, hasTouch, reducedMotion: mode, serviceWorkers: 'block' });
+        const errors = [];
+        const evidence = { id, mode, steps: [] };
+        journeysEvidence.push(evidence);
+        try {
+          const page = await reviewPage(context, site, errors);
+          const response = await page.goto(new URL(path, site).href);
+          assert.ok(response?.ok(), `Could not open ${path}`);
+          await page.evaluate(() => document.fonts.ready);
+          await waitForState(page, before, 'Initial state was never visible');
+          for (const [index, { action, expect }] of steps.entries()) {
+            assert.ok(!await page.evaluate(hasState, expect), 'Expected state was present before the action');
+            const input = await trigger(page, action, hasTouch);
+            await waitForState(page, expect, 'Expected state was never visible after the action');
+            const frame = `journey-${id}-${viewport}-${mode}-${index + 1}`;
+            const file = join(output, `${frame}.png`);
+            await page.screenshot({ path: file, animations: 'disabled' });
+            assert.ok(await page.evaluate(hasState, expect), 'Expected state ended before the screenshot completed');
+            result.screenshots[frame] = file;
+            evidence.steps.push({ input, frame, audit: await auditReviewState(page, frame) });
+          }
+          assert.deepEqual(errors, [], 'Browser errors or unexpected network requests');
+        } catch (error) {
+          check.status = 'FAIL';
+          evidence.error = error.message;
+        } finally {
+          await context.close();
+        }
+      }
+    }
     result.checks.push(check);
   }
 }

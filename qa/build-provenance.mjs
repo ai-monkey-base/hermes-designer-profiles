@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cp, mkdtemp, mkdir, realpath, rm, stat, symlink } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, readFile, realpath, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { buildDigest } from './preview.mjs';
 
@@ -30,13 +32,41 @@ export async function readCommittedFile(proof, path) {
     { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 })).stdout;
 }
 
-async function linkDependencies(checkout, snapshot, path = '') {
-  const modules = join(checkout, path, 'node_modules');
+async function readJson(file) {
   try {
-    if ((await stat(modules)).isDirectory()) await symlink(modules, join(snapshot, path, 'node_modules'), 'dir');
+    return JSON.parse(await readFile(file, 'utf8'));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
+}
+
+async function installViteInputs(snapshot, source) {
+  let viteRoot;
+  for (let directory = source; ; directory = dirname(directory)) {
+    const manifest = await readJson(join(directory, 'package.json'));
+    if (manifest) {
+      const lock = await readJson(join(directory, 'package-lock.json'));
+      assert.ok(lock?.packages, `Vite builds require a committed npm lockfile in ${relative(snapshot, directory) || '.'}`);
+      for (const [name, entry] of Object.entries(lock.packages)) {
+        if (!name.split('/').includes('node_modules')) continue;
+        if (entry.link) {
+          assert.ok(validPath(relative(snapshot, resolve(directory, entry.resolved))),
+            `Lockfile link must stay inside the Git snapshot: ${name}`);
+        } else if (!entry.inBundle) {
+          assert.ok(/^https:\/\//.test(entry.resolved ?? '') && entry.integrity,
+            `Lockfile must pin the registry bytes for ${name}`);
+        }
+      }
+      await exec('npm', ['ci', '--ignore-scripts', '--include=dev', '--prefer-offline', '--no-audit', '--no-fund'],
+        { cwd: directory });
+      if (!viteRoot && (manifest.devDependencies?.vite || manifest.dependencies?.vite)) viteRoot = directory;
+    }
+    if (directory === snapshot) break;
+  }
+  assert.ok(viteRoot, 'Declare Vite in a committed package.json and npm lockfile');
+  const require = createRequire(join(viteRoot, 'package.json'));
+  const vite = await import(pathToFileURL(require.resolve('vite')).href);
+  return { build: vite.build, runtime: { node: process.version, vite: vite.version } };
 }
 
 export async function proveBuild({ workspace, source, revision, buildHash, destination, vite = false }) {
@@ -51,12 +81,12 @@ export async function proveBuild({ workspace, source, revision, buildHash, desti
     await git(checkout, 'archive', '--format=tar', `--output=${archive}`, revision);
     await exec('tar', ['-xf', archive, '-C', snapshot]);
     let expected = join(snapshot, path);
+    let runtime;
     if (vite) {
-      await linkDependencies(checkout, snapshot);
-      if (path !== '.') await linkDependencies(checkout, snapshot, path);
-      const { build } = await import('vite');
+      const toolchain = await installViteInputs(snapshot, expected);
+      runtime = toolchain.runtime;
       const outDir = join(scratch, 'dist');
-      await build({ root: expected, base: './', logLevel: 'error', build: {
+      await toolchain.build({ root: expected, base: './', logLevel: 'error', build: {
         outDir, emptyOutDir: false,
         // Frozen previews have separate namespaces. Stable names keep the result
         // independent of Rolldown's path-dependent entry chunk hash.
@@ -72,7 +102,7 @@ export async function proveBuild({ workspace, source, revision, buildHash, desti
     if (buildHash) assert.equal(reproduced, buildHash, 'Build bytes differ from the Git reproduction');
     if (destination) await cp(expected, destination, { recursive: true, errorOnExist: true, force: false });
     return { checkout, revision, source_path: path, source_tree: tree,
-      recipe: vite ? 'vite' : 'static', build_sha256: reproduced };
+      recipe: vite ? 'vite' : 'static', build_sha256: reproduced, ...(runtime && { runtime }) };
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
@@ -87,6 +117,7 @@ export async function verifyBuildProof(proof, revision, buildHash, workspace) {
   const checkout = await realpath(await git(workspace, 'rev-parse', '--show-toplevel'));
   assert.equal(await sourceTree(checkout, revision, proof.source_path), proof.source_tree,
     'Git source tree differs from the build proof');
-  await proveBuild({ workspace: checkout, source: join(checkout, proof.source_path), revision, buildHash,
+  const reproduced = await proveBuild({ workspace: checkout, source: join(checkout, proof.source_path), revision, buildHash,
     vite: proof.recipe === 'vite' });
+  assert.deepEqual(reproduced.runtime, proof.runtime, 'Build toolchain differs from the build proof');
 }

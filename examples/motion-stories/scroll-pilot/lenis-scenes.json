@@ -37,12 +37,12 @@
         {
           "action": {
             "type": "wheel",
-            "dy": -310
+            "dy": -395
           },
           "mobileAction": {
             "type": "swipe",
             "direction": "down",
-            "distance": 340
+            "distance": 396
           },
           "expect": {
             "selector": "#rail",
@@ -89,12 +89,12 @@
         {
           "action": {
             "type": "wheel",
-            "dy": -310
+            "dy": -395
           },
           "mobileAction": {
             "type": "swipe",
             "direction": "down",
-            "distance": 340
+            "distance": 396
           },
           "expect": {
             "selector": "#rail",
@@ -141,12 +141,12 @@
         {
           "action": {
             "type": "wheel",
-            "dy": -310
+            "dy": -395
           },
           "mobileAction": {
             "type": "swipe",
             "direction": "down",
-            "distance": 340
+            "distance": 396
           },
           "expect": {
             "selector": "#rail",

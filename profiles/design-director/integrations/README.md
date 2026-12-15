@@ -8,3 +8,5 @@
 - [Advanced Delegation](plugins/advanced-delegation.yaml) для отдельного сравнения концепций через `profile_routes`.
 
 Фрагменты MCP подключаются к `mcp_servers` локального `config.yaml` выбранной роли. Плагины подключаются штатными командами `hermes -p design-director plugins`.
+
+Конфигурации `design-director` и `frontend-engineer` заранее разрешают шесть методов из фрагмента Playwright. Разрешения `project-files` применяются после подключения локального файлового MCP в режиме `--read-only --confine-roots`. Hermes сохраняет локальный `config.yaml` при обновлении профиля. Для существующей установки добавьте нужные записи из `command_allowlist` исходной роли в одноимённый список рабочего профиля и откройте новый чат.

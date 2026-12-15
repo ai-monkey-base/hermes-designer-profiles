@@ -36,7 +36,7 @@ test('final review checks frozen build, current briefs and published media', asy
   const buildHash = await buildDigest(build);
   const proof = await proveBuild({ workspace: temp, source: build, revision: gitRevision, buildHash });
   const coverage = Object.fromEntries(reviewViewports.map(([viewport, width, height]) =>
-    [viewport, { width, height, frame: `review-${viewport}-opening`, horizontal_overflow: false, axe: { violations: [] } }]));
+    [viewport, { width, height, frame: `review-${viewport}-opening`, horizontal_overflow: false, axe: { violations: [], incomplete: [] } }]));
   const screenshots = Object.fromEntries(await Promise.all(Object.values(coverage).map(async ({ frame: key }) => {
     const file = join(temp, `${key}.png`);
     await writeFile(file, 'fixture frame');
