@@ -3,6 +3,7 @@
 - [Details.so](mcp/details.yaml), [21st.dev](mcp/21st.yaml) и [HorizonX](mcp/horizonx.yaml) используются директором в [исследовании референсов сайта](../skills/motion-art-direction/REFERENCE_RESEARCH.md). Допуски в [конфигурации роли](../config.yaml) действуют на имя метода. Бюджет поиска, аргументы `21st.dev find` и согласие на получение кода, скачивание, экспорт и генерацию проверяй по правилам исследования. В рабочей карточке подтверди подключение 21st.dev и HorizonX. Details.so проверь, если выбран для дополнительного исследования. [Подключение HorizonX](../../../docs/MOTION_PROFILE_IMPROVEMENTS.md#подключение-horizonx).
 - [OpenDesign MCP](mcp/open-design.yaml) для чтения локального прототипа.
 - [Playwright MCP](mcp/playwright.yaml) для публичных референсов и браузерной диагностики. Этот же фрагмент использует frontend-engineer. Манифест и lockfile находятся в `mcp/`, зависимости устанавливаются в `.studio/tools/playwright-mcp/` checkout студии.
+- [Behance](../skills/motion-art-direction/REFERENCE_RESEARCH.md#behance) ищется через штатный `web_search` из набора `search`. При обновлении с сохранением конфига добавь `search` к имеющимся спискам `platform_toolsets.cli` и явно настроенного `platform_toolsets.desktop`. Используй настроенного провайдера поиска и ссылки на публичные кейсы.
 - [Design Discovery](plugins/design-discovery.yaml) для интерактивного выбора направления в Hermes Desktop.
 - [Advanced Delegation](plugins/advanced-delegation.yaml) для отдельного сравнения концепций через `profile_routes`.
 

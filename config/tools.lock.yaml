@@ -257,10 +257,12 @@ skills:
     activation: kanban-skill
     source: profiles/design-director/skills/motion-art-direction
     files:
-      SKILL.md: 671d648cde0249becf8a43a027f5b143c1804532b4c6463fb5f6b64b07db6dcd
-      CONCEPT_REVIEW.md: d19372ed69b487af8a6ae2639c67b73dd1bbe81d552bd5c02939bf13b5af8a1f
-      INTERACTIVE.md: 421a0c04961f3ddee5347874fd588b469e5bc0b8ebfa5f77b998b36e74fb82f1
-      REFERENCE_RESEARCH.md: 0a321dc3be10426ec3e6f68b5c00dc8c43554494ded9708aace0d01f9604e2bc
+      SKILL.md: 5ca0a8c0bd89306c510577febdb38248318f99f3b69f0e92301dfee949b90e78
+      CONCEPT_REVIEW.md: 2d5391220704e6320f9a9bc72713e8a25af6418de9fdc67c77ddeb09722a6c78
+      INTERACTIVE.md: b106e63e58411779d26f4e607d13e2cc5b3d08e57fc35e068afbf487efb10b8d
+      REFERENCE_RESEARCH.md: 14cc3f6b9b8ce2170d8d5f21bf0de7b872f4c53e574b99ef4495c06698b27731
+      DECISIONS.md: 700117e5cf854cd0c9fd067df2667a80cc7d8890cade4676acdcdc2cdd656d6f
+      decision-gate.mjs: f2dfa95b70ced7f0dd82f5f51825265c2e03a376ea4e61ed1dbce530e446fc4a
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
