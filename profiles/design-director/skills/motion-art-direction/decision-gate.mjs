@@ -76,6 +76,27 @@ function checkDecision(decision, plan, problems) {
   }
 }
 
+function checkRepeatedComparisons(decisions, problems) {
+  const comparisons = new Map();
+  for (const decision of decisions) {
+    if (decision?.status !== 'accepted' || !hasText(decision.response?.ref) ||
+      !Array.isArray(decision.candidates) || decision.candidates.length < 2) continue;
+    if (!decision.candidates.every(candidate => hasText(candidate?.preview) && hasText(candidate?.use))) continue;
+    const examples = decision.candidates
+      .map(({ preview, use }) => JSON.stringify([preview.trim(), use.trim()]))
+      .sort();
+    const key = JSON.stringify([decision.response.ref.trim(), examples]);
+    const ids = comparisons.get(key) ?? new Set();
+    ids.add(decision.id);
+    comparisons.set(key, ids);
+  }
+  for (const ids of comparisons.values()) {
+    if (ids.size > 1) {
+      problems.push(`Reused comparison and answer for ${[...ids].join(', ')}. Record the question answered and compare the other decisions separately.`);
+    }
+  }
+}
+
 function checkContext(plan, { board, root, round, revision, scope }) {
   if (!isRecord(plan)) throw new Error('decision file must contain an object');
   if (![board, root, revision].every(hasText) || !Number.isSafeInteger(round) || round < 1 ||
@@ -110,6 +131,7 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
     checkDecision(decision, plan, problems);
   }
   for (const missing of required) problems.push(`${missing}: missing decision`);
+  if (stage === 'brief' && plan.mode === 'interactive') checkRepeatedComparisons(plan.decisions, problems);
 
   const { briefApproval, conceptApproval, ...brief } = plan;
   const decisionsDigest = digest(brief);
@@ -127,13 +149,17 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
 const candidateLabel = candidate => `${candidate.id} — ${candidate.label}`;
 const isWebUrl = value => /^https?:\/\/[^\s<>]+$/i.test(value) && URL.canParse(value);
 
+function describeCandidate(id, candidate) {
+  const action = id === 'motion' ? `${candidate.action} → ${candidate.result}. ` : '';
+  return `${candidateLabel(candidate)}. ${action}${candidate.observation} В проекте — ${candidate.use}.`;
+}
+
 function renderQuestion({ id, question, candidates, recommendation }, directory) {
   const message = [`**${question}**`];
   if (id === 'typography') message.push(`Текст для сравнения «${candidates[0].sample.trim()}».`);
   for (const candidate of candidates) {
     const source = isWebUrl(candidate.source) ? `[Источник](<${candidate.source}>)` : candidate.source;
-    const description = id === 'motion' ? `${candidate.action} → ${candidate.result}. ` : '';
-    const line = `${candidateLabel(candidate)}. ${description}${candidate.observation} В проекте — ${candidate.use}.`;
+    const line = describeCandidate(id, candidate);
     if (isWebUrl(candidate.preview)) {
       message.push(`- ${line} [Предпросмотр](<${candidate.preview}>) · ${source}`);
     } else {
@@ -142,6 +168,23 @@ function renderQuestion({ id, question, candidates, recommendation }, directory)
   }
   message.push(`Рекомендация — ${candidateLabel(candidates.find(candidate => candidate.id === recommendation))}.`);
   return message.join('\n\n');
+}
+
+function panelQuestion({ id, question, candidates, recommendation }, { round, revision }) {
+  // Desktop renders the question as plain text and choices as button labels.
+  const lines = [question, `Круг ${round}, редакция ${revision}.`];
+  if (id === 'typography') lines.push(`Текст для сравнения «${candidates[0].sample.trim()}».`);
+  for (const candidate of candidates) {
+    const preview = `Предпросмотр ${candidate.preview}`;
+    const source = isWebUrl(candidate.source) && candidate.source !== candidate.preview
+      ? `\nИсточник ${candidate.source}` : '';
+    lines.push(`${describeCandidate(id, candidate)}\n${preview}${source}`);
+  }
+  const recommended = candidates.find(candidate => candidate.id === recommendation);
+  return {
+    question: lines.join('\n\n'),
+    choices: [recommended, ...candidates.filter(candidate => candidate !== recommended)].map(candidateLabel),
+  };
 }
 
 export function prepareInterview(plan, context, decisionIds, directory) {
@@ -179,15 +222,11 @@ export function prepareInterview(plan, context, decisionIds, directory) {
     }
   }
   if (problems.length) return { ok: false, stage: 'interview', problems };
-  const questions = decisions.map(({ question, candidates, recommendation }) => ({
-    question,
-    choices: [
-      candidates.find(candidate => candidate.id === recommendation),
-      ...candidates.filter(candidate => candidate.id !== recommendation),
-    ].map(candidateLabel),
-  }));
-  const message = decisions.map(decision => renderQuestion(decision, directory)).join('\n\n');
-  return { ok: true, stage: 'interview', message, questions, problems };
+  const fitsPanel = decisions.every(decision => decision.candidates.every(candidate => isWebUrl(candidate.preview)));
+  const questions = fitsPanel ? decisions.map(decision => panelQuestion(decision, context)) : [];
+  const blocks = decisions.map(decision => renderQuestion(decision, directory));
+  blocks.push('Ответь в чате названием варианта по каждому вопросу или напиши, что нужно подобрать заново.');
+  return { ok: true, stage: 'interview', message: blocks.join('\n\n'), questions, problems };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

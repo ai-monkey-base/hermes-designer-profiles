@@ -93,6 +93,24 @@ test('candidate count, distinct previews and current decisions are verified', ()
   assert.match(check(value).problems.join('\n'), /at least 2/);
 });
 
+test('one repeated comparison and reply cannot close two different questions in a new brief', () => {
+  const value = plan();
+  const composition = value.decisions.find(decision => decision.id === 'composition');
+  const motion = value.decisions.find(decision => decision.id === 'motion');
+  motion.candidates = structuredClone(composition.candidates).reverse();
+
+  const combined = check(value);
+  assert.deepEqual(combined.problems, [
+    'Reused comparison and answer for composition, motion. Record the question answered and compare the other decisions separately.',
+  ]);
+  value.briefApproval = { ...evidence, decisionsDigest: combined.decisionsDigest };
+  assert.equal(check(value, 'concept').ok, true, 'an already confirmed snapshot remains usable');
+
+  for (const candidate of motion.candidates) candidate.use = `Проверить движение ${candidate.id}`;
+  assert.equal(check(value).ok, true, 'a batched response may record distinct applications of the same references');
+  assert.equal(check(value, 'concept').ok, false, 'editing the comparison requires current brief approval');
+});
+
 test('one candidate is allowed after explicit fallback acceptance', () => {
   const value = plan();
   const item = value.decisions[0];
@@ -157,7 +175,7 @@ test('the CLI used by Hermes blocks without the owner choice and passes after it
   }
 });
 
-test('an interview round requires comparable previews and returns the full chat text and panel choices', () => {
+test('a visual question carries the comparison in the panel when commentary is hidden', () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-decisions-'));
   try {
     const path = join(dir, 'DECISIONS.json');
@@ -199,15 +217,52 @@ test('an interview round requires comparable previews and returns the full chat 
       ['a — Вариант a для typography', 'b — Вариант b для typography'],
       ['b — Вариант b для motion', 'a — Вариант a для motion'],
     ]);
-    for (const decision of [typography, motion]) {
+    for (const [index, decision] of [typography, motion].entries()) {
+      const { question } = ready.data.questions[index];
+      assert.ok(question.includes(context.revision));
       for (const candidate of decision.candidates) {
         assert.ok(ready.data.message.includes(candidate.source));
         assert.ok(ready.data.message.includes(candidate.preview));
         assert.ok(ready.data.message.includes(`${candidate.id} — ${candidate.label}`));
+        assert.ok(question.includes(candidate.source));
+        assert.ok(question.includes(candidate.preview));
+        assert.ok(question.includes(`${candidate.id} — ${candidate.label}`));
       }
     }
     assert.ok(ready.data.message.includes('Ночные находки'));
     assert.ok(ready.data.message.includes('Камера показывает боковой стык'));
+    assert.ok(ready.data.questions[0].question.includes('Ночные находки'));
+    assert.ok(ready.data.questions[1].question.includes('Камера показывает боковой стык'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a visual round with local media asks in the chat and keeps the full comparison', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-decisions-'));
+  try {
+    const path = join(dir, 'DECISIONS.json');
+    const value = plan();
+    const [theme, typography] = value.decisions;
+    for (const decision of [theme, typography]) {
+      decision.status = 'open';
+      for (const candidate of decision.candidates) candidate.label = candidate.observation;
+    }
+    for (const candidate of theme.candidates) candidate.preview = `https://example.test/preview/${candidate.id}`;
+    for (const candidate of typography.candidates) candidate.sample = 'Ночные находки';
+    writeFileSync(path, JSON.stringify(value));
+
+    const args = ['interview', path, context.board, context.root, context.round, context.revision, context.scope, 'theme', 'typography'];
+    const { status, stdout, stderr } = spawnSync(process.execPath, [gate, ...args], { encoding: 'utf8' });
+    assert.equal(stderr, '');
+    assert.equal(status, 0);
+    const result = JSON.parse(stdout);
+    assert.deepEqual(result.questions, []);
+    assert.ok(result.message.includes(theme.candidates[0].preview));
+    for (const candidate of typography.candidates) {
+      assert.ok(result.message.includes(`MEDIA:${join(dir, candidate.preview)}`));
+    }
+    assert.match(result.message, /Ответь в чате/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
