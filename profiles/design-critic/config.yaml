@@ -8,5 +8,6 @@ plugins:
 platform_toolsets:
   cli: [kanban, no_mcp]
 agent:
+  clarify_timeout: 0
   image_input_mode: native
   disabled_toolsets: [vision, video, terminal, file, browser, code_execution, computer_use]

@@ -15,3 +15,6 @@ command_allowlist:
   - mcp:project-files/read_media_file
   - mcp:project-files/list_directory
   - mcp:project-files/search_files
+
+agent:
+  clarify_timeout: 0
