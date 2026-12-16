@@ -1,5 +1,5 @@
 name: design-director
-version: "0.4.39"
+version: "0.4.43"
 hermes_requires: ">=0.23.6"
 description: "Выбирает направление сайта и передаёт бриф через Kanban."
 distribution_owned:
@@ -8,6 +8,7 @@ distribution_owned:
   - skills/frontend-design
   - skills/motion-art-direction
   - integrations/mcp/horizonx.yaml
+  - integrations/mcp/motionsites.yaml
   - integrations/README.md
   - integrations/mcp/open-design.yaml
   - integrations/mcp/playwright.yaml

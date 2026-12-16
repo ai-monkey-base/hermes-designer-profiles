@@ -5,26 +5,55 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { validateDecisions } from '../profiles/design-director/skills/motion-art-direction/decision-gate.mjs';
+import { prepareInterview, validateDecisions } from '../profiles/design-director/skills/motion-art-direction/decision-gate.mjs';
 
 const gate = fileURLToPath(new URL('../profiles/design-director/skills/motion-art-direction/decision-gate.mjs', import.meta.url));
 const context = { board: 'studio-design', root: 'test-ui4', round: 2, revision: 'rev3', scope: 'storefront' };
 const comparisonDigest = 'a'.repeat(64);
 const evidence = { revision: context.revision, ref: 'Desktop:124' };
+const search = (source, channel, query) => ({
+  source, channel, query, result: `Найдены проверяемые варианты: ${query}`,
+  ref: `tool:${channel}:${query}`, outcome: 'matched',
+});
+const routes = {
+  theme: [search('21st.dev', 'theme', 'dark collectible theme'),
+    search('behance.net', 'gallery', 'site:behance.net/gallery art toy packaging')],
+  composition: [search('21st.dev', 'template', 'collectible store'),
+    search('horizonx.so', 'library', 'product launch'),
+    search('behance.net', 'gallery', 'site:behance.net/gallery toy site')],
+  motion: [search('horizonx.so', 'tools', 'product intro'),
+    search('motionsites.ai', 'designs', 'cinematic product reveal')],
+};
+
+function recordDelivery(value, item) {
+  const original = item.status;
+  item.status = 'open';
+  const interview = prepareInterview(value, context, [item.id], '/tmp');
+  item.status = original;
+  assert.equal(interview.ok, true, interview.problems.join('\n'));
+  item.delivery = { ...evidence, ref: `Desktop:show-${item.id}`, comparisonDigest: interview.comparisons[item.id] };
+}
 
 function plan() {
   const ids = ['theme', 'typography', 'composition', 'icons', 'controls', 'navigation', 'motion', 'assets', 'catalog', 'product', 'cart'];
-  return {
+  const value = {
     ...context,
     scope: 'storefront',
     mode: 'interactive',
+    researchScope: 'full',
+    mainDecision: 'composition',
     decisions: ids.map(id => ({
       id,
       question: `Варианты для ${id}`,
       status: 'accepted',
-      searches: [{ source: 'Каталог', query: id, result: 'Найдены два сравнимых решения' }],
-      candidates: ['a', 'b'].map(option => ({
+      searches: structuredClone(routes[id] ?? [search('21st.dev', 'component', id)]),
+      candidates: ['a', 'b', 'c', 'd', ...(id === 'composition' ? ['e'] : [])].map(option => ({
         id: option,
+        label: `Вариант ${option} для ${id}`,
+        format: 'Публичный кейс',
+        rights: 'Открытый просмотр',
+        ...(id === 'typography' ? { sample: 'Ночные находки' } : {}),
+        ...(id === 'motion' ? { action: 'Поворот', result: 'Видна фигура' } : {}),
         source: `https://example.test/${id}/${option}`,
         preview: `previews/${id}-${option}.png`,
         observation: `Вариант ${option} для ${id}`,
@@ -36,6 +65,8 @@ function plan() {
       response: evidence,
     })),
   };
+  for (const item of value.decisions) recordDelivery(value, item);
+  return value;
 }
 
 function check(value, stage = 'brief', expected = context) {
@@ -75,7 +106,9 @@ test('a ready-made source enters the comparison and a new pick invalidates the o
     observation: 'Приближение по точкам интереса', use: 'Витрина фигурок', useMode: 'adapt', format: 'HTML/CSS/JS',
     rights: 'Проверить доступ к лицензированному пакету перед получением',
   });
+  item.candidates.at(-1).label = 'Meridian';
   item.choice = 'meridian';
+  recordDelivery(value, item);
   assert.equal(check(value, 'brief').ok, true);
   assert.match(check(value, 'production').problems.join('\n'), /brief approval/);
   item.candidates.at(-1).rights = '';
@@ -90,23 +123,26 @@ test('candidate count, distinct previews and current decisions are verified', ()
   item.choice = 'absent';
   assert.match(check(value).problems.join('\n'), /current decision[\s\S]+repeat candidate[\s\S]+choice must name/);
   item.candidates.pop();
-  assert.match(check(value).problems.join('\n'), /at least 2/);
+  assert.match(check(value).problems.join('\n'), /at least 4/);
 });
 
 test('one repeated comparison and reply cannot close two different questions in a new brief', () => {
   const value = plan();
-  const composition = value.decisions.find(decision => decision.id === 'composition');
   const motion = value.decisions.find(decision => decision.id === 'motion');
-  motion.candidates = structuredClone(composition.candidates).reverse();
+  const icons = value.decisions.find(decision => decision.id === 'icons');
+  motion.candidates = structuredClone(icons.candidates).reverse();
+  for (const candidate of motion.candidates) Object.assign(candidate, { action: 'Поворот', result: 'Видна фигура' });
+  recordDelivery(value, motion);
 
   const combined = check(value);
   assert.deepEqual(combined.problems, [
-    'Reused comparison and answer for composition, motion. Record the question answered and compare the other decisions separately.',
+    'Reused comparison and answer for icons, motion. Record the question answered and compare the other decisions separately.',
   ]);
   value.briefApproval = { ...evidence, decisionsDigest: combined.decisionsDigest };
-  assert.equal(check(value, 'concept').ok, true, 'an already confirmed snapshot remains usable');
+  assert.equal(check(value, 'concept').ok, false, 'a repeated comparison cannot bypass the concept check');
 
   for (const candidate of motion.candidates) candidate.use = `Проверить движение ${candidate.id}`;
+  recordDelivery(value, motion);
   assert.equal(check(value).ok, true, 'a batched response may record distinct applications of the same references');
   assert.equal(check(value, 'concept').ok, false, 'editing the comparison requires current brief approval');
 });
@@ -116,8 +152,11 @@ test('one candidate is allowed after explicit fallback acceptance', () => {
   const item = value.decisions[0];
   item.status = 'fallback';
   item.reason = 'В целевом каталоге нет второго совместимого варианта';
-  item.candidates.pop();
+  item.shortlistReason = item.reason;
+  item.searches.push(search('21st.dev', 'component', 'revised theme'));
+  item.candidates.splice(1);
   item.choice = 'a';
+  recordDelivery(value, item);
   assert.equal(check(value).ok, true);
   delete item.response;
   assert.equal(check(value).ok, false);
@@ -129,6 +168,8 @@ test('exclusions and delegated choices require a recorded owner response', () =>
   item.status = 'delegated';
   delete item.response;
   assert.match(check(value).problems.join('\n'), /explicit delegation/);
+  const theme = value.decisions.find(decision => decision.id === 'theme');
+  value.decisions.find(decision => decision.id === 'assets').searches.push(...theme.searches);
   item.status = 'not_applicable';
   item.reason = 'Состояние не входит в сценарий';
   assert.match(check(value).problems.join('\n'), /current owner decision/);
@@ -175,7 +216,7 @@ test('the CLI used by Hermes blocks without the owner choice and passes after it
   }
 });
 
-test('a visual question carries the comparison in the panel when commentary is hidden', () => {
+test('broad visual questions keep every option in the ordinary chat output', () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-decisions-'));
   try {
     const path = join(dir, 'DECISIONS.json');
@@ -194,6 +235,7 @@ test('a visual question carries the comparison in the panel when commentary is h
     motion.candidates[0].action = 'Запустить демонстрацию';
     motion.candidates[0].result = 'Видно лицо фигурки';
     motion.candidates[1].action = 'Нажать кнопку осмотра';
+    delete motion.candidates[1].result;
     const args = ['interview', path, context.board, context.root, context.round, context.revision, context.scope, 'typography', 'motion'];
     const run = () => {
       writeFileSync(path, JSON.stringify(value));
@@ -213,26 +255,16 @@ test('a visual question carries the comparison in the panel when commentary is h
     motion.recommendation = 'b';
     const ready = run();
     assert.equal(ready.status, 0);
-    assert.deepEqual(ready.data.questions.map(question => question.choices), [
-      ['a — Вариант a для typography', 'b — Вариант b для typography'],
-      ['b — Вариант b для motion', 'a — Вариант a для motion'],
-    ]);
-    for (const [index, decision] of [typography, motion].entries()) {
-      const { question } = ready.data.questions[index];
-      assert.ok(question.includes(context.revision));
+    assert.deepEqual(ready.data.questions, []);
+    for (const decision of [typography, motion]) {
       for (const candidate of decision.candidates) {
         assert.ok(ready.data.message.includes(candidate.source));
         assert.ok(ready.data.message.includes(candidate.preview));
         assert.ok(ready.data.message.includes(`${candidate.id} — ${candidate.label}`));
-        assert.ok(question.includes(candidate.source));
-        assert.ok(question.includes(candidate.preview));
-        assert.ok(question.includes(`${candidate.id} — ${candidate.label}`));
       }
     }
     assert.ok(ready.data.message.includes('Ночные находки'));
     assert.ok(ready.data.message.includes('Камера показывает боковой стык'));
-    assert.ok(ready.data.questions[0].question.includes('Ночные находки'));
-    assert.ok(ready.data.questions[1].question.includes('Камера показывает боковой стык'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -266,4 +298,87 @@ test('a visual round with local media asks in the chat and keeps the full compar
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('AMNESIA full briefing needs template, theme, components, Library, Tools and two Behance queries', () => {
+  const full = selectedPlan();
+  assert.equal(check(full, 'concept').ok, true);
+  for (const [source, channel] of [
+    ['21st.dev', 'template'], ['21st.dev', 'theme'], ['21st.dev', 'component'],
+    ['horizonx.so', 'library'], ['horizonx.so', 'tools'], ['behance.net', 'gallery'],
+  ]) {
+    const value = structuredClone(full);
+    for (const item of value.decisions) {
+      item.searches = item.searches.filter(search => search.source !== source || search.channel !== channel);
+    }
+    assert.ok(check(value).problems.includes(`research: missing ${source}/${channel}`));
+  }
+  full.decisions.find(item => item.id === 'composition').searches.at(-1).query = routes.theme[1].query;
+  assert.match(check(full).problems.join('\n'), /distinct Behance queries/);
+});
+
+test('a missing or altered delivery stops the AMNESIA concept even with a current brief digest', () => {
+  const complete = selectedPlan();
+  for (const alter of [
+    item => { delete item.delivery; },
+    item => { item.candidates[0].preview = 'previews/changed.png'; },
+    item => { item.delivery.ref = item.response.ref; },
+  ]) {
+    const value = structuredClone(complete);
+    alter(value.decisions.find(item => item.id === 'composition'));
+    value.briefApproval.decisionsDigest = check(value).decisionsDigest;
+    assert.match(check(value, 'concept').problems.join('\n'), /composition: record delivery/);
+  }
+  const main = complete.decisions.find(item => item.id === 'composition');
+  main.status = 'open';
+  const display = prepareInterview(complete, context, ['composition'], '/tmp/amnesia');
+  assert.equal(display.ok, true, display.problems.join('\n'));
+  assert.deepEqual(display.questions, []);
+  for (const candidate of main.candidates) {
+    assert.ok(display.message.includes(candidate.label));
+    assert.ok(display.message.includes(candidate.preview));
+  }
+  main.candidates.pop();
+  assert.match(prepareInterview(complete, context, ['composition'], '/tmp/amnesia').problems.join('\n'), /at least 5/);
+});
+
+test('focused motion covers all three sources and keeps explicitly retained decisions', () => {
+  const value = plan();
+  value.researchScope = 'focused';
+  value.mainDecision = 'motion';
+  for (const item of value.decisions) {
+    if (item.id === 'motion') continue;
+    item.status = 'retained';
+    item.previousChoiceRef = `Desktop:original-${item.id}`;
+  }
+  const motion = value.decisions.find(item => item.id === 'motion');
+  motion.candidates.push({ ...motion.candidates[0], id: 'e', label: 'Движение блика',
+    preview: 'https://example.test/motion/glint.mp4' });
+  motion.searches.push(search('21st.dev', 'component', 'text reveal'),
+    search('behance.net', 'gallery', 'site:behance.net/gallery title animation'));
+  recordDelivery(value, motion);
+  assert.equal(check(value).ok, true);
+  motion.searches.find(item => item.source === 'horizonx.so').outcome = 'blocked';
+  assert.match(check(value).problems.join('\n'), /approved replacement/);
+  motion.searches.find(item => item.source === 'horizonx.so').fallbackApproval = evidence;
+  assert.equal(check(value).ok, true);
+  motion.searches.at(-1).query = 'title animation';
+  assert.match(check(value).problems.join('\n'), /research: missing behance.net/);
+});
+
+
+test('MotionSites is required for full discovery and the active motion comparison', () => {
+  const value = selectedPlan();
+  const motion = value.decisions.find(item => item.id === 'motion');
+  const native = motion.searches.pop();
+  assert.ok(check(value, 'concept').problems.includes('research: missing motionsites.ai'));
+  motion.status = 'open';
+  const display = () => prepareInterview(value, context, ['motion'], '/tmp/amnesia');
+  assert.ok(display().problems.includes('motion: missing motionsites.ai/designs'));
+  motion.searches.push({ ...native, outcome: 'blocked' });
+  assert.equal(display().ok, false);
+  motion.searches.at(-1).fallbackApproval = evidence;
+  assert.equal(display().ok, true);
+  motion.searches.at(-1).channel = 'backgrounds';
+  assert.ok(display().problems.includes('motion: missing motionsites.ai/designs'));
 });
