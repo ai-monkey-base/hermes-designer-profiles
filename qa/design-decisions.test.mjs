@@ -47,7 +47,7 @@ function plan() {
       question: `Варианты для ${id}`,
       status: 'accepted',
       searches: structuredClone(routes[id] ?? [search('21st.dev', 'component', id)]),
-      candidates: ['a', 'b', 'c', 'd', ...(id === 'composition' ? ['e'] : [])].map(option => ({
+      candidates: ['a', 'b', 'c', 'd', 'e', 'f'].map(option => ({
         id: option,
         label: `Вариант ${option} для ${id}`,
         format: 'Публичный кейс',
@@ -101,6 +101,7 @@ test('a ready-made source enters the comparison and a new pick invalidates the o
   const value = selectedPlan();
   const item = value.decisions.find(decision => decision.id === 'product');
   item.searches.push({ source: 'HorizonX Library', query: 'meridian-runway', result: 'Код HTML/CSS/JS' });
+  item.candidates.pop();
   item.candidates.push({
     id: 'meridian', source: 'https://horizonx.so/explore/meridian-runway', preview: 'previews/meridian.png',
     observation: 'Приближение по точкам интереса', use: 'Витрина фигурок', useMode: 'adapt', format: 'HTML/CSS/JS',
@@ -123,7 +124,7 @@ test('candidate count, distinct previews and current decisions are verified', ()
   item.choice = 'absent';
   assert.match(check(value).problems.join('\n'), /current decision[\s\S]+repeat candidate[\s\S]+choice must name/);
   item.candidates.pop();
-  assert.match(check(value).problems.join('\n'), /at least 4/);
+  assert.match(check(value).problems.join('\n'), /at least 6/);
 });
 
 test('one repeated comparison and reply cannot close two different questions in a new brief', () => {
@@ -339,7 +340,7 @@ test('a missing or altered delivery stops the AMNESIA concept even with a curren
     assert.ok(display.message.includes(candidate.preview));
   }
   main.candidates.pop();
-  assert.match(prepareInterview(complete, context, ['composition'], '/tmp/amnesia').problems.join('\n'), /at least 5/);
+  assert.match(prepareInterview(complete, context, ['composition'], '/tmp/amnesia').problems.join('\n'), /at least 6/);
 });
 
 test('focused motion covers all three sources and keeps explicitly retained decisions', () => {
@@ -352,8 +353,6 @@ test('focused motion covers all three sources and keeps explicitly retained deci
     item.previousChoiceRef = `Desktop:original-${item.id}`;
   }
   const motion = value.decisions.find(item => item.id === 'motion');
-  motion.candidates.push({ ...motion.candidates[0], id: 'e', label: 'Движение блика',
-    preview: 'https://example.test/motion/glint.mp4' });
   motion.searches.push(search('21st.dev', 'component', 'text reveal'),
     search('behance.net', 'gallery', 'site:behance.net/gallery title animation'));
   recordDelivery(value, motion);
@@ -381,4 +380,14 @@ test('MotionSites is required for full discovery and the active motion compariso
   assert.equal(display().ok, true);
   motion.searches.at(-1).channel = 'backgrounds';
   assert.ok(display().problems.includes('motion: missing motionsites.ai/designs'));
+});
+
+test('a secondary motion question needs six previews before it can be shown', () => {
+  const value = plan();
+  const motion = value.decisions.find(item => item.id === 'motion');
+  motion.status = 'open';
+  const display = () => prepareInterview(value, context, ['motion'], '/tmp/amnesia');
+  assert.equal(display().ok, true);
+  motion.candidates.pop();
+  assert.ok(display().problems.includes('motion: show at least 6 candidate(s)'));
 });

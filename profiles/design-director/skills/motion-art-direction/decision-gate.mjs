@@ -130,7 +130,7 @@ function checkCoverage(plan, problems, presented = []) {
   }
 }
 
-function candidateFloor(decision, plan, problems) {
+function candidateFloor(decision, problems) {
   if (hasText(decision.shortlistReason)) {
     const attempted = Array.isArray(decision.searches) ? decision.searches : [];
     if (new Set(attempted.filter(search => hasText(search?.query) && hasText(search?.result) &&
@@ -139,7 +139,7 @@ function candidateFloor(decision, plan, problems) {
     }
     return 1;
   }
-  return decision.id === plan.mainDecision ? 5 : 4;
+  return 6;
 }
 
 function comparisonEvidence(decision, plan) {
@@ -150,9 +150,9 @@ function comparisonEvidence(decision, plan) {
 
 function checkComparison(decision, plan, problems) {
   const { id, candidates } = decision;
-  const ids = checkCandidates(id, candidates, candidateFloor(decision, plan, problems), problems);
+  const ids = checkCandidates(id, candidates, candidateFloor(decision, problems), problems);
   if (!ids || ids.size !== candidates.length) return;
-  if (candidates.length > (id === plan.mainDecision ? 7 : 5)) {
+  if (candidates.length > (id === plan.mainDecision ? 7 : 6)) {
     problems.push(`${id}: split the comparison into focused questions`);
   }
   for (const candidate of candidates) {
