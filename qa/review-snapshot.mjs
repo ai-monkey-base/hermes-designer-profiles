@@ -6,6 +6,7 @@ import { buildFiles, readBuild, snapshotDigest } from './preview.mjs';
 import { parseJourneySpec, parseMotionSpec } from './motion-scenes.mjs';
 import { verifyBuildProof } from './build-provenance.mjs';
 import { reviewViewports, verifyReviewAudit, verifyReviewCoverage } from './review-coverage.mjs';
+import { publishReviewParts } from './review-parts.mjs';
 
 const sourceExtensions = new Set(['.css', '.html', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.svg']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -200,13 +201,17 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
       qa_report_path: join(path, 'qa.json'),
       ...manifest,
     };
-    const report = JSON.stringify({ ...qa, review_snapshot: snapshot }, null, 2) + '\n';
+    const report = Buffer.from(JSON.stringify({ ...qa, review_snapshot: snapshot }, null, 2) + '\n');
+    const review = Buffer.from(JSON.stringify({
+      ...manifest, qa_report_path: snapshot.qa_report_path, qa_report_sha256: digest(report),
+    }, null, 2) + '\n');
     await writeFile(join(temp, 'qa.json'), report, { flag: 'wx' });
-    await writeFile(join(temp, 'review.json'), JSON.stringify({
-      ...manifest,
-      qa_report_path: snapshot.qa_report_path,
-      qa_report_sha256: digest(report),
-    }, null, 2) + '\n', { flag: 'wx' });
+    await writeFile(join(temp, 'review.json'), review, { flag: 'wx' });
+    await publishReviewParts(join(temp, 'qa_parts'), snapshot.qa_report_path, report, qa.build_sha256);
+    await publishReviewParts(join(temp, 'review_parts'), snapshot.manifest_path, review, qa.build_sha256);
+    if (motionSpec) {
+      await publishReviewParts(join(temp, 'motion_spec_parts'), manifest.motion_spec.path, motionSpec, qa.build_sha256);
+    }
     await rename(temp, path);
     return snapshot;
   } finally {
@@ -216,9 +221,11 @@ export async function publishReviewSnapshot(root, output, input, files, qa, visu
 
 export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, buildHash, sourceCheckout = process.cwd(), axeReview } = {}) {
   const directory = await realpath(dirname(file));
-  const { qa_report_sha256: reportHash, ...manifest } = JSON.parse(await readFile(file, 'utf8'));
+  const manifestBytes = await readFile(file);
+  const { qa_report_sha256: reportHash, ...manifest } = JSON.parse(manifestBytes);
   const read = entry => readPackageFile(entry, directory);
-  const report = JSON.parse(await read({ path: manifest.qa_report_path, sha256: reportHash }));
+  const reportBytes = await read({ path: manifest.qa_report_path, sha256: reportHash });
+  const report = JSON.parse(reportBytes);
   const { path, manifest_path: manifestPath, ...published } = report.review_snapshot;
   assert.equal(await realpath(path), directory, 'QA points to a different review directory');
   assert.equal(await realpath(manifestPath), await realpath(file), 'QA points to a different review manifest');
@@ -319,5 +326,5 @@ export async function verifyReviewSnapshot(file, { briefDirectory, gitRevision, 
       }
     }
   }
-  return { manifest, build };
+  return { manifest, build, manifestBytes, reportBytes };
 }

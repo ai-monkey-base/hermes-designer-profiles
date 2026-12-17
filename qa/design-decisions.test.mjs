@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,16 @@ const gate = fileURLToPath(new URL('../profiles/design-director/skills/motion-ar
 const context = { board: 'studio-design', root: 'test-ui4', round: 2, revision: 'rev3', scope: 'storefront' };
 const comparisonDigest = 'a'.repeat(64);
 const evidence = { revision: context.revision, ref: 'Desktop:124' };
+const visualIntent = {
+  priority: 'visual',
+  notice: 'Крупный аппетитный разрез',
+  action: 'Добавить следующий слой',
+  outcome: 'Локальная витрина с одним рецептом',
+  subject: { description: 'Один клубничный кусок', desktop: 'frames/desktop.png',
+    mobile: 'frames/mobile.png', response: evidence },
+  references: [{ source: 'https://example.test/berrybell', evidence: 'frames/reference.png',
+    checks: [{ state: 'Первый экран на телефоне', expected: 'Фон переходит в фон страницы без края подложки' }] }],
+};
 const search = (source, channel, query) => ({
   source, channel, query, result: `Найдены проверяемые варианты: ${query}`,
   ref: `tool:${channel}:${query}`, outcome: 'matched',
@@ -25,14 +36,21 @@ const routes = {
     search('motionsites.ai', 'designs', 'cinematic product reveal')],
 };
 
-function recordDelivery(value, item) {
+function recordDelivery(value, item, directory = '/tmp') {
   const original = item.status;
   item.status = 'open';
-  const interview = prepareInterview(value, context, [item.id], '/tmp');
+  const interview = prepareInterview(value, context, [item.id], directory);
   item.status = original;
   assert.equal(interview.ok, true, interview.problems.join('\n'));
   item.delivery = { ...evidence, ref: `Desktop:show-${item.id}`, comparisonDigest: interview.comparisons[item.id] };
 }
+
+function writeArtifact(directory, path, bytes) {
+  writeFileSync(join(directory, path), bytes);
+  return { path, sha256: createHash('sha256').update(bytes).digest('hex') };
+}
+
+const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jA1sAAAAASUVORK5CYII=', 'base64');
 
 function plan() {
   const ids = ['theme', 'typography', 'composition', 'icons', 'controls', 'navigation', 'motion', 'assets', 'catalog', 'product', 'cart'];
@@ -42,6 +60,7 @@ function plan() {
     mode: 'interactive',
     researchScope: 'full',
     mainDecision: 'composition',
+    visualIntent: structuredClone(visualIntent),
     decisions: ids.map(id => ({
       id,
       question: `Варианты для ${id}`,
@@ -88,6 +107,68 @@ test('found hero does not cover missing typography or missing storefront behavio
   assert.deepEqual(check(value).problems, ['typography: missing decision', 'cart: missing decision']);
 });
 
+test('a visual-first brief requires a shown subject and observable reference checks before motion options', () => {
+  const value = plan();
+  delete value.visualIntent.subject.mobile;
+  value.visualIntent.references[0].checks = [];
+  value.decisions.find(item => item.id === 'motion').status = 'open';
+  const problems = prepareInterview(value, context, ['motion'], '/tmp').problems;
+  assert.ok(problems.includes('visualIntent: show the subject on desktop and mobile and record the owner response'));
+  assert.ok(problems.includes('visualIntent: each reference needs preview evidence and observable state checks'));
+});
+
+test('adaptation keeps concrete owner choices and reuses an approved composition without a new comparison', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-owner-source-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  value.referenceArtifacts = true;
+  value.researchScope = 'reuse';
+  value.baseline = { ref: 'Desktop:239', comparisonDigest };
+  value.mainDecision = 'site-template';
+  value.decisions = value.decisions.map(({ id, question, choice }) => ({
+    id, question, choice, status: 'retained', previousChoiceRef: 'Desktop:239', response: evidence,
+  }));
+  value.decisions.push({
+    id: 'site-template', question: 'Основа локальной адаптации', status: 'specified',
+    choice: 'briefs/parfait-builder.html', observation: 'Дуга выбора на desktop, ряд на mobile',
+    useMode: 'adapt', artifactKind: 'code', response: evidence,
+  });
+  const approved = check(value);
+  assert.equal(approved.ok, true, approved.problems.join('\n'));
+  value.briefApproval = { ...evidence, decisionsDigest: approved.decisionsDigest };
+  assert.match(check(value, 'concept', { ...context, directory }).problems.join('\n'), /acquired source/);
+  value.referenceFiles = { 'site-template': {
+    ...writeArtifact(directory, 'parfait-builder.html', Buffer.from('<main>Owner supplied fixture</main>')),
+    source: 'briefs/parfait-builder.html', kind: 'code', rights: 'Originally supplied by the owner for local preview', approval: evidence,
+  } };
+  assert.equal(check(value, 'concept', { ...context, directory }).ok, true);
+  value.decisions.find(item => item.id === 'motion').status = 'open';
+  assert.ok(check(value).problems.includes('research: reuse cannot contain an open visual comparison'));
+});
+
+test('a layered asset brief needs a usable source route, ordered changes and fixed setup', () => {
+  const value = plan();
+  const states = [
+    { id: 'sponge', change: 'Виден открытый корж' },
+    { id: 'filling', change: 'Добавляется клубничная прослойка' },
+    { id: 'cream', change: 'Добавляется крем' },
+    { id: 'berries', change: 'Добавляются ягоды' },
+  ];
+  value.visualIntent.imageSeries = {
+    states,
+    fixed: { camera: 'Один ракурс в три четверти', lighting: 'Мягкий свет слева', framing: 'Одна тарелка и масштаб' },
+  };
+  assert.ok(check(value).problems.includes('imageSeries: record a source or production route for the complete series'));
+  value.visualIntent.imageSeries.route = { kind: 'generate', ref: 'Desktop:gen-approval' };
+  assert.equal(check(value).ok, true, check(value).problems.join('\n'));
+  for (const provider of ['fal', 'openrouter']) {
+    value.visualIntent.imageSeries.route.provider = provider;
+    assert.equal(check(value).ok, true, check(value).problems.join('\n'));
+  }
+  states[3].id = states[2].id;
+  assert.ok(check(value).problems.includes('imageSeries: name distinct states and the visible change in each'));
+});
+
 test('rejecting A and B or closing the panel keeps the decision open', () => {
   const value = selectedPlan();
   const item = value.decisions.find(decision => decision.id === 'theme');
@@ -97,8 +178,11 @@ test('rejecting A and B or closing the panel keeps the decision open', () => {
   assert.equal(check(value, 'production').ok, false);
 });
 
-test('a ready-made source enters the comparison and a new pick invalidates the old approval', () => {
+test('a ready-made source enters the comparison and a new pick invalidates the old approval', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-reference-source-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
   const value = selectedPlan();
+  value.referenceArtifacts = true;
   const item = value.decisions.find(decision => decision.id === 'product');
   item.searches.push({ source: 'HorizonX Library', query: 'meridian-runway', result: 'Код HTML/CSS/JS' });
   item.candidates.pop();
@@ -106,14 +190,110 @@ test('a ready-made source enters the comparison and a new pick invalidates the o
     id: 'meridian', source: 'https://horizonx.so/explore/meridian-runway', preview: 'previews/meridian.png',
     observation: 'Приближение по точкам интереса', use: 'Витрина фигурок', useMode: 'adapt', format: 'HTML/CSS/JS',
     rights: 'Проверить доступ к лицензированному пакету перед получением',
+    capture: writeArtifact(directory, 'meridian.png', tinyPng),
   });
   item.candidates.at(-1).label = 'Meridian';
   item.choice = 'meridian';
-  recordDelivery(value, item);
-  assert.equal(check(value, 'brief').ok, true);
-  assert.match(check(value, 'production').problems.join('\n'), /brief approval/);
+  item.artifactKind = 'code';
+  // Only this real catalogue candidate requires locally saved media.
+  recordDelivery(value, item, directory);
+  const run = stage => check(value, stage, { ...context, directory });
+  const approved = run('brief');
+  assert.equal(approved.ok, true, approved.problems.join('\n'));
+  assert.match(run('production').problems.join('\n'), /brief approval/);
+  value.briefApproval = { ...evidence, decisionsDigest: approved.decisionsDigest };
+  assert.match(run('concept').problems.join('\n'), /acquired source/);
+  value.referenceFiles = { product: {
+    ...writeArtifact(directory, 'meridian.html', Buffer.from('<main>Chosen fixture</main>')),
+    source: item.candidates.at(-1).source, kind: 'code', rights: 'Author permits use in the fixture', approval: evidence,
+  } };
+  assert.equal(run('concept').ok, true, run('concept').problems.join('\n'));
+  assert.equal(run('concept').decisionsDigest, approved.decisionsDigest);
+  value.referenceFiles.product.source = 'https://horizonx.so/explore/another-source';
+  assert.match(run('concept').problems.join('\n'), /acquired source/);
+  value.referenceFiles.product.source = item.candidates.at(-1).source;
+  writeFileSync(join(directory, 'meridian.html'), 'different file');
+  assert.match(run('concept').problems.join('\n'), /source file or SHA-256/);
   item.candidates.at(-1).rights = '';
-  assert.match(check(value).problems.join('\n'), /usage terms/);
+  assert.match(run('brief').problems.join('\n'), /usage terms/);
+});
+
+test('adaptation verifies the chosen format instead of treating a preview as the source', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-artifact-kind-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  value.referenceArtifacts = true;
+  const source = 'https://horizonx.so/explore/example';
+  const decision = { id: 'site-template', status: 'specified', question: 'Which source?',
+    choice: source, observation: 'Editable hero elements', useMode: 'adapt', response: evidence };
+  value.decisions.push(decision);
+  const run = stage => check(value, stage, { ...context, directory });
+  assert.match(run('brief').problems.join('\n'), /choose the source format/);
+  function approve(kind) {
+    decision.artifactKind = kind;
+    const brief = run('brief');
+    assert.equal(brief.ok, true, brief.problems.join('\n'));
+    value.briefApproval = { ...evidence, decisionsDigest: brief.decisionsDigest };
+  }
+  function receipt(kind, path, bytes, extra = {}) {
+    value.referenceFiles = { 'site-template': { kind, source, rights: 'Fixture scope', approval: evidence,
+      ...writeArtifact(directory, path, bytes), ...extra } };
+  }
+  approve('prompt');
+  receipt('prompt', 'prompt.txt', tinyPng);
+  assert.match(run('concept').problems.join('\n'), /source file or SHA-256/);
+  receipt('prompt', 'prompt.txt', Buffer.from('Create the supplied layout with editable controls.'));
+  assert.equal(run('concept').ok, true);
+
+  approve('code');
+  receipt('code', 'template.zip', tinyPng);
+  assert.match(run('concept').problems.join('\n'), /source file or SHA-256/);
+  receipt('code', 'component.tsx', Buffer.from('export default function Hero() {}'));
+  assert.equal(run('concept').ok, true);
+
+  approve('figma');
+  const designUrl = 'https://www.figma.com/design/ExampleKey/Workspace?node-id=1-7';
+  receipt('figma', 'figma.png', tinyPng, { designUrl });
+  assert.match(run('concept').problems.join('\n'), /source file or SHA-256/);
+  receipt('figma', 'figma.json', Buffer.from(JSON.stringify({
+    fileKey: 'ExampleKey', nodeId: '1:8', layers: ['Heading', 'Product image'], ref: 'Figma:read-layers',
+  })), { designUrl });
+  assert.match(run('concept').problems.join('\n'), /source file or SHA-256/);
+  receipt('figma', 'figma.json', Buffer.from(JSON.stringify({
+    fileKey: 'ExampleKey', nodeId: '1:7', layers: ['Heading', 'Product image'], ref: 'Figma:read-layers',
+  })), { designUrl });
+  assert.equal(run('concept').ok, true);
+});
+
+test('the 21st, HorizonX, Behance and MotionSites results need local media before showing the shortlist', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-reference-previews-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  const item = value.decisions.find(decision => decision.id === 'composition');
+  item.status = 'open';
+  const sources = ['https://21st.dev/example', 'https://horizonx.so/explore/example', 'https://www.behance.net/gallery/123/example',
+    'https://studio.motionsites.ai/design/example'];
+  for (const [index, source] of sources.entries()) {
+    item.candidates[index].source = source;
+    item.candidates[index].preview = `${source}/preview.png`;
+  }
+  const run = () => prepareInterview(value, context, ['composition'], directory);
+  assert.equal(run().ok, false);
+  assert.equal(run().problems.filter(problem => problem.includes('saved preview')).length, sources.length);
+  for (const index of sources.keys()) {
+    item.candidates[index].capture = writeArtifact(directory, `preview-${index}.png`, tinyPng);
+  }
+  const ready = run();
+  assert.equal(ready.ok, true, ready.problems.join('\n'));
+  for (const index of sources.keys()) assert.ok(ready.message.includes(`MEDIA:${join(directory, `preview-${index}.png`)}`));
+  const path = join(directory, 'DECISIONS.json');
+  writeFileSync(path, JSON.stringify(value));
+  const cli = spawnSync(process.execPath, [gate, 'interview', path, context.board, context.root, context.round,
+    context.revision, context.scope, item.id], { encoding: 'utf8' });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), ready);
+  writeFileSync(join(directory, 'preview-1.png'), '<html>Sign in</html>');
+  assert.match(run().problems.join('\n'), /saved preview/);
 });
 
 test('candidate count, distinct previews and current decisions are verified', () => {
@@ -179,6 +359,8 @@ test('exclusions and delegated choices require a recorded owner response', () =>
   value.mode = 'autonomous';
   assert.match(check(value).problems.join('\n'), /mode: autonomous/);
   value.delegation = evidence;
+  assert.match(check(value).problems.join('\n'), /show the subject on desktop and mobile/);
+  value.visualIntent.subject.assessmentRef = 'Desktop:director-assessment';
   assert.equal(check(value).ok, true);
 });
 
@@ -343,7 +525,7 @@ test('a missing or altered delivery stops the AMNESIA concept even with a curren
   assert.match(prepareInterview(complete, context, ['composition'], '/tmp/amnesia').problems.join('\n'), /at least 6/);
 });
 
-test('focused motion covers all three sources and keeps explicitly retained decisions', () => {
+test('focused motion covers all four sources and keeps explicitly retained decisions', () => {
   const value = plan();
   value.researchScope = 'focused';
   value.mainDecision = 'motion';
@@ -363,6 +545,24 @@ test('focused motion covers all three sources and keeps explicitly retained deci
   assert.equal(check(value).ok, true);
   motion.searches.at(-1).query = 'title animation';
   assert.match(check(value).problems.join('\n'), /research: missing behance.net/);
+});
+
+test('MotionSites is required even for a focused visual question without motion', () => {
+  const value = plan();
+  value.researchScope = 'focused';
+  for (const item of value.decisions) {
+    if (item.id === 'composition') continue;
+    item.status = 'retained';
+    item.previousChoiceRef = `Desktop:original-${item.id}`;
+  }
+  const composition = value.decisions.find(item => item.id === 'composition');
+  assert.ok(check(value).problems.includes('research: missing motionsites.ai'));
+  composition.status = 'open';
+  assert.ok(prepareInterview(value, context, ['composition'], '/tmp').problems.includes('research: missing motionsites.ai'));
+  composition.searches.push(search('motionsites.ai', 'designs', 'collectible store hero'));
+  recordDelivery(value, composition);
+  composition.status = 'accepted';
+  assert.equal(check(value).ok, true, check(value).problems.join('\n'));
 });
 
 

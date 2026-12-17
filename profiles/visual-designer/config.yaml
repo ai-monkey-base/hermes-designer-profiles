@@ -7,8 +7,6 @@ plugins:
   disabled: [hermes-mobile-app-connector]
 platform_toolsets:
   cli: [kanban, vision, file, terminal, image_gen, no_mcp]
-image_gen:
-  provider: openai-codex
 command_allowlist:
   - mcp:project-files/read_text_file
   - mcp:project-files/read_multiple_files

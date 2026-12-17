@@ -12,6 +12,7 @@ import { readMotionSpec } from './motion-scenes.mjs';
 import { proveBuild } from './build-provenance.mjs';
 import { faceSupportsWeight } from './concept-spec.mjs';
 import { reviewViewports } from './review-coverage.mjs';
+import { prepareReviewEvidence, verifyReviewApproval } from '../scripts/studio-review-preflight.mjs';
 import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage, readReviewBrief,
   readVisualPackage, resolveReviewSourcesRoot, verifyReviewSnapshot } from './review-snapshot.mjs';
 
@@ -50,6 +51,23 @@ test('final review checks frozen build, current briefs and published media', asy
   const verify = overrides => verifyReviewSnapshot(snapshot.manifest_path,
     { briefDirectory, gitRevision, buildHash, sourceCheckout: temp, ...overrides });
   assert.equal((await verify()).manifest.build_sha256, buildHash);
+  for (const [parts, file] of [['qa_parts', 'qa.json'], ['review_parts', 'review.json']]) {
+    const index = JSON.parse(await readFile(join(snapshot.path, parts, 'index.json'), 'utf8'));
+    assert.equal(index.build_sha256, buildHash);
+    const bytes = await Promise.all(index.parts.map(async part => {
+      const bytes = await readFile(join(snapshot.path, parts, part.file));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), part.sha256);
+      assert.ok(bytes.length <= 5000);
+      return bytes;
+    }));
+    assert.deepEqual(Buffer.concat(bytes), await readFile(join(snapshot.path, file)));
+  }
+  const request = { build_sha256: buildHash, reviews: [{ manifest: snapshot.manifest_path, frames: ['mobile'] }] };
+  const evidence = await prepareReviewEvidence(request, [snapshot.manifest_path]);
+  assert.deepEqual(evidence.mediaPaths, [snapshot.screenshots.mobile]);
+  await assert.rejects(prepareReviewEvidence(request, []), /scoped files/);
+  const absentFrame = { ...request, reviews: [{ manifest: snapshot.manifest_path, frames: ['missing-accent'] }] };
+  await assert.rejects(prepareReviewEvidence(absentFrame, [snapshot.manifest_path]), /Missing published review frame/);
   const { tablet, ...incompleteCoverage } = coverage;
   const incomplete = await publishReviewSnapshot(join(temp, 'review'), join(temp, 'incomplete'), build, [],
     { ...qa, review_coverage: incompleteCoverage }, undefined, { brief: await readReviewBrief(briefDirectory) });
@@ -68,6 +86,25 @@ test('final review checks frozen build, current briefs and published media', asy
   await assert.rejects(verify(), /Frozen build digest changed/);
   await assert.rejects(proveBuild({ workspace: temp, source: build, revision: gitRevision, buildHash: await buildDigest(build) }),
     /Build bytes differ from the Git reproduction/);
+});
+
+test('a scoped review accepts only the current Kanban permission for that attempt’s build', () => {
+  const expected = { board: 'studio-design', root: 't_f00', round: 7, revision: 'rev1',
+    approval_card: 't_a00', review_task: 't_c00', scope: 'concept', build_sha256: 'a'.repeat(64) };
+  const body = { ...expected, owner_ref: 't_f00#comment-317' };
+  const show = { task: { id: expected.approval_card, status: 'done', assignee: 'design-director',
+    body: JSON.stringify(body) }, parents: [expected.root] };
+  assert.deepEqual(verifyReviewApproval(show, expected), body);
+  assert.throws(() => verifyReviewApproval({ ...show, task: { ...show.task, status: 'archived' } }, expected),
+    /approval is inactive/);
+  assert.throws(() => verifyReviewApproval(show, { ...expected, build_sha256: 'b'.repeat(64) }),
+    /differs on build_sha256/);
+  assert.throws(() => verifyReviewApproval({ ...show, parents: ['t_other'] }, expected), /different project/);
+  const production = { ...expected, scope: 'production', direction: 'B', comparison_sha256: 'c'.repeat(64) };
+  const selection = { ...show, task: { ...show.task, body: JSON.stringify({ ...production, owner_ref: body.owner_ref }) } };
+  assert.equal(verifyReviewApproval(selection, production).direction, 'B');
+  assert.throws(() => verifyReviewApproval(selection, { ...production, comparison_sha256: 'd'.repeat(64) }),
+    /differs on comparison_sha256/);
 });
 
 test('font weights compare CSS keyword descriptors with computed numeric weights', () => {

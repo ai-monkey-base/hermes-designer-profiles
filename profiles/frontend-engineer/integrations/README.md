@@ -4,6 +4,7 @@
 - [shadcn MCP](mcp/shadcn.yaml) для проектов с настроенным registry.
 - [Storybook MCP](mcp/storybook.yaml) для проектов с запущенным Storybook.
 - [Playwright MCP](../../design-director/integrations/mcp/playwright.yaml) для диагностики в браузере. Директор и инженер используют один фрагмент и один npm lockfile.
+- [Figma MCP](../../design-director/integrations/mcp/figma.yaml) для чтения слоёв, структуры и стилей из согласованного фрейма. Используй выбранные в брифе узлы и существующие компоненты проекта. [Подключение](../../../README.md#figma-mcp).
 
 Фрагменты MCP подключаются к `mcp_servers` локального `config.yaml` инженера. Воспроизводимая проверка сборки запускается командой QA из checkout проекта.
 

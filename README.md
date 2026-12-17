@@ -204,7 +204,7 @@ npm run preview -- --review "$studio_review_json"
 
 Если axe оставил `incomplete`, откройте указанный кадр и выполните ручную проверку конкретного элемента. Исправьте выявленный дефект и перезапустите QA. Если проверка пройдена, передайте `--axe-review <файл.json>` вместе с `--verify`. Файл содержит `qa_report_sha256` из `review.json` и массив `findings`. У каждой записи есть `frame` из QA, `rule`, точный массив `target` из axe и `observation` с измерением или результатом ручной проверки.
 
-Если read-only инструмент критика обрезает длинный QA, опубликуйте полный отчёт небольшими частями в новом каталоге внутри разрешённого корня. Передайте критику `index.json` и предложите читать части по одной. Индекс сохраняет SHA сборки и отчёта, размер и контрольную сумму каждой части. Соединение частей в порядке индекса восстанавливает исходный QA побайтно.
+Штатная публикация готовит рядом со снимком `review_parts`, `qa_parts` и части motion-спецификации при её наличии. Индексы фиксируют SHA сборки, SHA исходного документа, размер и SHA каждой части. Для большого документа индекс перечисляет страницы с частями. Критик читает их по одной. Для ручной публикации QA исторического снимка сохранена команда:
 
 ```sh
 node scripts/publish-review-qa-parts.mjs "$studio_review_json" "$(dirname "$studio_review_json")/qa_parts"
@@ -274,13 +274,21 @@ Hermes поставляет фрагменты вместе с соответс�
 
 Команды установки и включения [Design Discovery](#design-discovery) и [Advanced Delegation](#advanced-delegation) выполняйте в том же студийном home штатным launcher с управляемой средой. Для каждого плагина проверьте `hermes -p design-director plugins doctor NAME --ci`. Первый чат Design Discovery начинайте с обычного текста брифа, затем запускайте процедуру обнаружения дизайна. Проверьте чистый `Brief` в экспорте и завершите дизайн-сеанс.
 
+### Figma MCP
+
+Директор читает слои выбранного фрейма, инженер использует его структуру и стили при реализации. В Hermes для этого предусмотрен [общий фрагмент Framelink](profiles/design-director/integrations/mcp/figma.yaml) со штатным Figma REST API. Рабочий инструмент — `get_figma_data`. Официальный удалённый Figma MCP относится к [клиентам из каталога Figma](https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/).
+
+1. Скопируйте `package.json` и `package-lock.json` из `profiles/design-director/integrations/mcp/figma/` в `.studio/tools/figma-mcp/` и выполните `npm ci --ignore-scripts --prefix .studio/tools/figma-mcp`.
+2. Откройте настройки безопасности Figma и создайте отдельный [персональный токен](https://help.figma.com/hc/en-us/articles/8085703771159-Manage-personal-access-tokens) со scope `file_content:read`. Храните `FIGMA_API_KEY` в отдельном локальном env-файле с правами `0600`. Укажите его путь как `STUDIO_FIGMA_ENV`, путь Node как `STUDIO_FIGMA_NODE` и путь бинарника из `.studio/tools/figma-mcp/node_modules/.bin/` как `STUDIO_FIGMA_MCP`.
+3. Примените фрагмент к рабочим профилям, включите сервер и toolset `mcp-figma` в CLI. Проверьте `hermes -p ROLE mcp test figma`, затем вызов `get_figma_data` по ссылке на доступный фрейм. Для квитанции онлайн-макета сохраните ссылку с `node-id` и результат чтения структуры по [правилам Studio](profiles/design-director/skills/motion-art-direction/DECISIONS.md#доказательства-поиска-и-показа).
+
 ### Обновление и откат
 
 Проверяйте записанный `Source` через `hermes profile info ROLE`. В выделенном checkout этого источника выберите проверенную ревизию и выполните `hermes profile update ROLE`. Навыки обновятся из дистрибутива, локальный `config.yaml` сохранится. Применяйте изменившиеся ключи роли точечно. Если прежняя установка включила стандартный Hermes Mobile App Connector, отключите его в каждой студийной роли штатной командой `hermes -p ROLE plugins disable hermes-mobile-app-connector` и проверьте список инструментов в новой сессии. Для отката отключите выбранные плагины и MCP, верните предыдущий снимок `Source`, обновите профили и восстановите изменённые ключи. Для снятого управляемого навыка сверяйте происхождение копии перед её удалением. [Критерии чистой установки, обновления и отката](docs/EXECUTION_PLAN.md#p3-04-принять-чистую-установку-обновление-и-откат)
 
 ## Поставка P4 для иллюстраций
 
-В пробном студийном `HERMES_HOME` установите профиль из checkout и сверьте `Source`. Для `visual-designer` используйте настройки Codex и Vision из раздела [Профили и доска](#профили-и-доска). Для обработки пакета проверьте доступность `ffmpeg` и `ffprobe` из сессии роли. Версия и встроенный провайдер закреплены в [tools.lock.yaml](config/tools.lock.yaml).
+В пробном студийном `HERMES_HOME` установите профиль из checkout и сверьте `Source`. Для обработки пакета проверьте доступность `ffmpeg` и `ffprobe` из сессии роли. Для генерации изображений в `hermes -p visual-designer tools` выберите провайдер и модель в разделе Image Generation. Эта настройка делается в профиле Hermes. Возможность редактирования по опорному кадру проверьте в эффективной схеме `image_generate`. [Image Generation в Hermes](https://hermesagent.com/docs/user-guide/features/image-generation)
 
 ```sh
 hermes profile install ./profiles/visual-designer --yes
@@ -289,6 +297,8 @@ hermes -p visual-designer skills list --enabled-only
 ```
 
 Директор передаёт `asset-production` в назначенной карточке. Визуальный дизайнер сохраняет исходник, файлы для сайта, PNG для ревью и `ASSETS.md` в `assets/incoming/<ID карточки>/`. Для проверки генерации сопоставьте провайдера из результата `image_generate`, размеры файла и путь в результате той же карточки. [План P4](docs/P4_EXECUTION_PLAN.md#этапы-реализации-и-приёмки)
+
+Для послойной сборки или смены состояний одного предмета поручите дизайнеру подготовить полную серию до работы над интерактивом. В брифе укажите последовательность, неизменную сцену и допустимый способ получения. Дизайнер проверяет полноту готового источника, при необходимости использует согласованную генерацию и сравнивает кадры в размерах сайта. Для Nano Banana используйте предусмотренный в Hermes маршрут после согласования доступа. [Порядок подготовки серии](profiles/visual-designer/skills/asset-production/IMAGE_SERIES.md)
 
 Визуальный дизайнер фиксирует пути, SHA-256 и ID сцен в [квитанции пакета](profiles/visual-designer/skills/asset-production/SKILL.md) и публикует доказательства через `npm run qa -- --publish-package <receipt.json>`. Повтор с неизменённой квитанцией возвращает тот же снимок. Для пакета прежнего формата дизайнер переиздаёт утверждённые файлы в новой карточке. Инженер B1 передаёт `metadata.asset_receipt` без изменений через `npm run qa -- --asset-manifest <receipt.json>`. Основная сцена `house-on-slope` проверяется внутри `.hero .project`. При разных файлах по размерам квитанция указывает `viewport`. [Регрессии B1](examples/landing/qa-series.test.mjs)
 
@@ -334,16 +344,19 @@ printf '%s\n' "$STUDIO_REVIEW_SOURCES" > "$HERMES_HOME/studio-review-sources.pat
 
 Успешный QA публикует `review.json`, полный `qa.json` и PNG в одном снимке. Передайте критику `metadata.review_snapshot`. Для аудита добавьте исходники.
 
-Перед запуском managed-ревью оператор после разрешения владельца открывает доступ к снимкам для конкретной доски и карточки. `review-files-scoped` запускается только при совпадении идентификаторов штатного worker, читает перечисленные каталоги и четыре справочника. Проверьте базовый `review-files` при настройке. Проверка scoped-доступа выполняется в назначенной managed-карточке, где есть идентификаторы доски, карточки и попытки. Закрытие сверяет владельца доступа. Если worker ещё держит соединение, дождитесь завершения процесса и повторите `close`. [Почему нужен отдельный запуск](docs/STUDIO_P0_ACCEPTANCE.md#возобновление-после-согласия-владельца).
+Перед запуском нового проектного browser-ревью оставьте карточку в `blocked` и подготовьте [компактное разрешение](profiles/design-director/skills/motion-art-direction/CONCEPT_REVIEW.md#допуск-критика). В JSON-запросе preflight укажите те же `board`, `root`, `round`, `revision`, `review_task`, `scope`, `build_sha256`, для производства также `direction` и согласованный `comparison_sha256`, если он задан. Добавьте `approval_card` с ID разрешения. В `reviews` укажите для каждого снимка `{manifest, frames}` с абсолютным путём и ключами PNG из манифеста. Для motion-снимка добавьте `gestures: [{id, viewport, before, accent, after}]` с ключами кадров. Для мгновенного шага укажите `instant: true` и опустите `accent`. Выберите кадры для всех критериев из карточки, включая узкий экран, если он входит в бриф.
+
+Preflight проверяет разрешение до и после чтения, SHA и комплект входов, при необходимости готовит части для исторических manifest, QA и отдельного `gesture-report.json`. Он открывает нужные файлы тем же filesystem MCP в read-only режиме с ограниченными корнями. Успех разрешает временный доступ штатному worker. Worker по-прежнему проверяет выданное разрешение сам. Закрытие сверяет владельца доступа. Если worker держит соединение, дождитесь его завершения и повторите `close`.
 
 ```sh
-ruby scripts/studio-review-access.rb "$HERMES_HOME" open "$studio_board" "$studio_critic_task" "$studio_review_json"
-hermes kanban --board "$studio_board" unblock "$studio_critic_task" --reason "Доступ к снимку настроен"
+ruby scripts/studio-review-access.rb "$HERMES_HOME" open "$studio_board" "$studio_critic_task" \
+  --evidence "$studio_evidence_json" "$studio_review_json" &&
+hermes kanban --board "$studio_board" unblock "$studio_critic_task" --reason "Доказательства и доступ проверены"
 # После завершения карточки и её worker
 ruby scripts/studio-review-access.rb "$HERMES_HOME" close "$studio_board" "$studio_critic_task"
 ```
 
-Для самостоятельного пакета передайте `package.json`, а для ревью нескольких снимков перечислите их манифесты. Сценарий `restrict` также приводит рабочий CLI критика к узкому профилю после обновления из Git, которое сохраняет локальный конфиг.
+Для нескольких снимков перечислите все манифесты и в команде, и в запросе. Для самостоятельного пакета ассетов штатная форма `open … package.json` сохраняется. `restrict` восстанавливает узкий CLI критика после обновления профиля с сохранением локального конфига.
 
 ```sh
 npm run qa -- --review-source index.html --review-source style.css

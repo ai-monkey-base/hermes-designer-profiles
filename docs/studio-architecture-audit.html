@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hermes Design Studio — архитектура профилей</title>
+<style>
+:root{color-scheme:light;--page:#f3f1e9;--surface:#faf8f1;--ink:#24281e;--muted:#575b4b;--line:#c9c7b9;--olive:#333c2a;--accent:#c6dc9c;--soft:#eceee0;--asset:#f1e8d8;--review:#e7ebe8;--focus:#315b79;--serif:Georgia,'Times New Roman',serif}
+[data-theme=dark]{color-scheme:dark;--page:#20231c;--surface:#2a2e24;--ink:#f2f1e8;--muted:#c0c3b4;--line:#626959;--olive:#c6dc9c;--accent:#333c2a;--soft:#353e2f;--asset:#453a2c;--review:#30413a;--focus:#a7d7fa}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.58 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}a{color:inherit;text-underline-offset:.2em}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.wrap{width:min(1200px,calc(100% - 72px));margin-inline:auto}
+header{border-bottom:1px solid var(--line)}.mast{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-block:10px}.brand{font-weight:730;letter-spacing:-.02em}.nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap;font-size:.86rem}.nav a{text-decoration:none}.nav a:hover{text-decoration:underline}
+button,select,input{border:1px solid var(--line);border-radius:3px;background:var(--surface);padding:.43rem .72rem;min-height:42px}
+button:hover{border-color:var(--olive)}button[aria-pressed=true]{background:var(--olive);color:var(--page);border-color:var(--olive)}
+main{padding-bottom:85px}.intro{padding:42px 0 29px;display:grid;grid-template-columns:1fr minmax(200px,255px);gap:30px;align-items:end}
+h1,h2,h3,p{margin:0}h1{font:400 clamp(2.65rem,6.1vw,5.25rem)/.97 var(--serif);letter-spacing:-.058em;max-width:900px}h2{font:400 clamp(2rem,4vw,3.35rem)/1.07 var(--serif);letter-spacing:-.045em}h3{font-size:1.04rem;line-height:1.3}
+.lead{margin-top:16px;max-width:740px;font-size:1.04rem}.stamp{border-left:1px solid var(--line);padding-left:17px;font-size:.84rem;color:var(--muted)}.stamp strong{color:var(--ink)}.dim,.refs{color:var(--muted)}.refs{font-size:.83rem;margin-top:.7rem}.refs a{display:inline-block;margin-right:12px}
+section.group{margin-top:54px}.group-head{display:grid;grid-template-columns:1fr minmax(185px,365px);gap:24px;align-items:end;margin-bottom:16px}.group-head p{font-size:.89rem}
+.panel{border:1px solid var(--line);background:var(--surface)}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:11px 15px;border-bottom:1px solid var(--line)}.controls .dim{font-size:.83rem;margin-left:auto}
+#diagram{display:block;width:100%;height:auto}.lane{fill:var(--soft)}.lane-title{fill:var(--olive);font-weight:700;font-size:15px}.lane-sub{fill:var(--muted);font-size:12px}.edge{stroke:var(--olive);stroke-width:1.5;fill:none}.flow-node rect{fill:var(--surface);stroke:var(--line);stroke-width:1}.flow-node.director rect{fill:var(--soft)}.flow-node.visual rect{fill:var(--asset)}.flow-node.critic rect{fill:var(--review)}.flow-node .node-name{fill:var(--ink);font-weight:720;font-size:16px}.flow-node .node-detail{fill:var(--muted);font-size:12px}.flow-node[role=button]{cursor:pointer}.flow-node[aria-pressed=true] rect,.flow-node[role=button]:hover rect,.flow-node:focus-visible rect{stroke:var(--focus);stroke-width:2}.flow-node:focus-visible{outline:none}
+.graph{padding:4px 11px 0}.diagram-caption{padding:0 16px 12px;color:var(--muted);font-size:.82rem}.node-info{min-height:105px;border-top:1px solid var(--line);padding:13px 17px 15px;display:grid;grid-template-columns:minmax(155px,235px) 1fr;gap:18px}.node-info h2{font:700 1.04rem/1.3 system-ui,sans-serif;letter-spacing:normal}.node-info p,.node-info a{font-size:.9rem}.node-info p+p{margin-top:.3rem}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{padding:17px 18px}.card p{margin-top:.52rem}.card p,.card li{font-size:.91rem}.card ul{margin:.5rem 0 0;padding-left:1.15rem}.card li+li{margin-top:.28rem}.label{font-weight:700}.pill{display:inline-block;border:1px solid var(--line);padding:1px 6px;font-size:.77rem;white-space:normal}.tone{background:var(--soft)}.warn{background:var(--asset)}code{font: .84em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.role-name{font:700 .94rem/1.3 ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{text-align:left;vertical-align:top;padding:.65rem .82rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}tbody tr:last-child td{border-bottom:0}thead th{background:var(--soft);font-size:.83rem}td{font-size:.86rem}td p+p{margin-top:.32rem}.scroll{overflow-x:auto}.filter{display:grid;grid-template-columns:1fr auto auto;gap:9px;padding:12px;border-bottom:1px solid var(--line)}.filter label{display:grid;gap:2px;font-size:.81rem;color:var(--muted)}.filter input{min-width:0}.filter label>*{font-size:.9rem;color:var(--ink)}
+summary{cursor:pointer;color:var(--olive)}details p{margin-top:.38rem}.count{margin:0;padding:7px 13px;color:var(--muted);font-size:.8rem;border-bottom:1px solid var(--line)}.chip-label{display:block;color:var(--muted);font-size:.76rem}.kind-name{font-weight:720}.foot{padding:17px 0 27px;border-top:1px solid var(--line);font-size:.83rem;color:var(--muted)}.anchor{scroll-margin:20px}
+@media(max-width:750px){.wrap{width:calc(100% - 34px)}.intro,.group-head,.node-info{grid-template-columns:1fr;gap:9px}.intro{padding-top:27px}.stamp{border:0;padding:0}.cards{grid-template-columns:1fr}.group{margin-top:37px!important}.controls .dim{width:100%;margin-left:0}.filter{grid-template-columns:repeat(2,minmax(0,1fr))}.filter label>*{width:100%;min-width:0}.filter label:first-child{grid-column:1/-1}.nav{gap:11px}.table-tools thead th:nth-child(1){width:37%!important}.table-tools thead th:nth-child(2){width:63%!important}.table-tools th,.table-tools td{padding:.52rem .55rem}.wide-table{min-width:640px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap mast"><span class="brand">Hermes Design Studio</span><nav aria-label="Разделы" class="nav"><a href="#routes">Маршруты</a><a href="#roles">Профили</a><a href="#tools">Инструменты</a><a href="#evidence">Доказательства</a><button type="button" id="theme" aria-pressed="false">Тёмная тема</button></nav></div></header>
+<main class="wrap">
+<div class="intro"><div><h1>Архитектура профилей</h1><p class="lead">Директор фиксирует решение, производственные роли передают версионные артефакты, критик оценивает опубликованный кандидат. Hermes Kanban связывает эти действия зависимостями и сохраняет историю попыток.</p></div><p class="stamp"><strong>Срез на 13 декабря 2026</strong><br>Рабочее дерево поверх <code>582c65d</code><br>Настройки <code>~/.hermes</code> и сохранённые результаты Kanban</p></div>
+
+<section id="routes" class="anchor" aria-label="Маршруты">
+<div class="panel"><div class="controls" id="route-controls" aria-label="Маршрут" role="group">
+<button type="button" data-route="site" aria-pressed="true">Обычный сайт</button><button type="button" data-route="hero" aria-pressed="false">Выразительный hero</button><button type="button" data-route="series" aria-pressed="false">Серия иллюстраций</button><span class="dim">Выберите узел, чтобы увидеть его вход и результат</span></div>
+<div class="graph" id="graph"></div><p class="diagram-caption" id="diagram-caption"></p><div class="node-info" id="node-info" aria-live="polite"></div></div>
+<noscript><p>Обычный сайт проходит Director → при необходимости Visual Designer → Engineer → Critic. Ранний hero добавляет concept-proof → concept-review → concept-decision перед производством. Самостоятельная серия идёт Director → Visual Designer → Critic. Для переключения схем и поиска по инвентарю включите JavaScript.</p></noscript>
+</section>
+
+<section id="coordination" class="group anchor">
+<div class="group-head"><h2>Как передаётся работа</h2><p class="dim">На стрелках схемы показан порядок зависимостей между карточками. Файлы передаются путями и контрольными суммами.</p></div>
+<div class="cards">
+<article class="card panel"><h3>Desktop → Gateway → Kanban</h3><p>Владелец обсуждает бриф в исходном чате. Директор или оркестратор закрепляет решение в комментарии корня. Канбан хранит назначение роли, <code>parents</code>, <code>skills</code>, рабочую папку и состояние попытки. Gateway после выполнения зависимостей запускает отдельный managed worker нужного профиля. Результат возвращается через наследованную подписку <code>notify+wake</code>.</p><div class="refs"><a href="STUDIO_P0_ACCEPTANCE.md">Desktop-пилот</a><a href="https://github.com/NousResearch/hermes-agent/blob/v0.23.6/website/docs/user-guide/features/kanban.md">Kanban v0.23.6</a></div></article>
+<article class="card panel"><h3>Два решения в Interactive</h3><p>Первое подтверждение разрешает показать пробу. Второе фиксирует направление для производства и, если есть браузерная проба, хеш сравнения. Через <code>kanban_block</code> с <code>needs_input</code> вопрос возвращается владельцу. В Autonomous директор выбирает и обосновывает направление сам, а при выразительном hero всё равно проходит раннее ревью.</p><div class="refs"><a href="../profiles/design-director/skills/motion-art-direction/INTERACTIVE.md">Контракт Interactive</a><a href="../profiles/design-director/skills/motion-art-direction/CONCEPT_REVIEW.md">Раннее ревью</a></div></article>
+<article class="card panel"><h3>Круг, родители и восстановление</h3><p><code>studio_round</code> переносит доску, корень, круг и ID решения. Worker сверяет актуальность при входе, повторе и перед выдачей. Директор выпускает карточки через <code>kanban_create</code> с ключом <code>&lt;root&gt;/&lt;stage&gt;/&lt;round&gt;</code> и проверяет родителей через <code>kanban_show</code>. При неизвестном результате оператор ищет точный <code>idempotency_key</code> по всей доске, включая архив. При отзыве старую выдачу останавливают, доказательства остаются частью истории.</p><div class="refs"><a href="../profiles/design-director/SOUL.md">Инструкция директора</a><a href="STUDIO_KANBAN_RECOVERY.md">Восстановление Kanban</a></div></article>
+<article class="card panel"><h3>Что происходит после REQUEST_CHANGES</h3><ul><li>Вёрстка или кадрирование → инженер с прежним пакетом → новое ревью.</li><li>Дефект оригинала → визуальный дизайнер с новым ID пакета → инженер для сайта → новое ревью.</li><li>Новый критерий или направление → директор и следующий круг. Обычная правка сохраняет круг.</li></ul><p>Ключ исправления включает ID предыдущего критика. Повтор дефекта или кандидата либо завершение второй итерации приводит к блокировке для решения владельца.</p><div class="refs"><a href="../profiles/design-critic/SOUL.md">Маршрутизация исправлений</a></div></article>
+</div></section>
+
+<section id="roles" class="group anchor">
+<div class="group-head"><h2>Профили и их интерфейсы</h2><p class="dim">Версии и toolsets считаны из рабочего дерева и установленного Home. Наличие toolset в конфигурации показывает доступность по настройке.</p></div>
+<div class="cards">
+<article class="card panel" id="role-director"><h3 class="role-name">design-director</h3><p><span class="pill tone">Дерево 0.4.17 · Home 0.4.17</span></p><p><strong>Вход</strong> Бриф, режим, комментарии, публичные референсы и ранний вердикт при выразительном hero.</p><p><strong>Выход</strong> Версия <code>PRODUCT.md</code> и <code>DESIGN.md</code> в <code>briefs/&lt;root&gt;/&lt;round&gt;/</code>, выбранный вариант, ID производственных карточек. Опубликованная версия брифа фиксируется до следующего круга.</p><p><strong>Штатный CLI</strong> <code>kanban</code>, <code>vision</code>, <code>file</code>. <strong>Рабочий MCP</strong> Playwright, project-files, Details и HorizonX. Hallmark, Taste и 21st зависят от назначения, ранняя ветка — от типа интерфейса.</p><div class="refs"><a href="../profiles/design-director/SOUL.md">SOUL</a><a href="../profiles/design-director/config.yaml">Базовый config</a><a href="../profiles/design-director/distribution.yaml">Дистрибутив</a></div></article>
+<article class="card panel" id="role-visual"><h3 class="role-name">visual-designer</h3><p><span class="pill tone">Дерево 0.2.10 · Home 0.2.10</span></p><p><strong>Вход</strong> Черновой <code>CONCEPTS.md</code> для A/B, утверждённый <code>DESIGN.md</code> для выпуска или задача <code>material-study</code>.</p><p><strong>Выход</strong> A/B-снимок или пакет <code>assets/incoming/&lt;task-id&gt;/</code> с оригиналами, web-вариантами, превью и <code>ASSETS.md</code>. В Kanban передаёт <code>asset_receipt</code> и <code>package_review</code>. Переиздание получает свой ID.</p><p><strong>Штатный CLI</strong> <code>kanban</code>, <code>vision</code>, <code>file</code>, <code>terminal</code>, <code>image_gen</code>. <strong>Рабочий MCP</strong> project-files. Генерация нового растра — <code>image_generate</code> через <code>openai-codex</code>.</p><div class="refs"><a href="../profiles/visual-designer/SOUL.md">SOUL</a><a href="../profiles/visual-designer/config.yaml">Базовый config</a><a href="../profiles/visual-designer/distribution.yaml">Дистрибутив</a></div></article>
+<article class="card panel" id="role-engineer"><h3 class="role-name">frontend-engineer</h3><p><span class="pill warn">Дерево 0.4.18 · Home 0.4.17</span></p><p><strong>Вход</strong> Утверждённые брифы, рабочий каталог, <code>visual_card_id</code> и квитанция при наличии обязательного пакета, критерии сцен.</p><p><strong>Выход</strong> Исходники и fixtures, затем зафиксированная сборка и browser QA. В Kanban передаёт <code>build_path</code>, <code>build_sha256</code>, <code>qa_status</code>, отчёт и опубликованный снимок.</p><p><strong>Штатный CLI</strong> <code>terminal</code>, <code>file</code>, <code>kanban</code>. <strong>Рабочий MCP</strong> Context7 и project-files. Общий Playwright MCP доступен для подключения, воспроизводимый QA делает локальный Playwright из npm.</p><div class="refs"><a href="../profiles/frontend-engineer/SOUL.md">SOUL</a><a href="../profiles/frontend-engineer/config.yaml">Базовый config</a><a href="../profiles/frontend-engineer/distribution.yaml">Дистрибутив</a></div></article>
+<article class="card panel" id="role-critic"><h3 class="role-name">design-critic</h3><p><span class="pill warn">Дерево 0.4.15 · Home 0.4.14</span></p><p><strong>Вход</strong> Критерии из карточки, результат предшественника и опубликованный манифест с PNG. Раннее ревью смотрит обе версии A/B, финальное — конкретную сборку.</p><p><strong>Выход</strong> <code>PASS</code>, <code>REQUEST_CHANGES</code> или блокировка. К вердикту прикрепляются ID кандидата и хеш, к замечанию — кадр, ожидаемый результат и адресат.</p><p><strong>Рабочий CLI в покое</strong> <code>kanban, no_mcp</code>. В managed-ревью оператор открывает <code>review-files-scoped</code>. PNG поступает в модель через <code>image_input_mode: native</code>. Toolsets <code>vision</code>, <code>terminal</code>, <code>file</code>, <code>browser</code>, <code>code_execution</code>, <code>computer_use</code> и <code>video</code> отключены.</p><div class="refs"><a href="../profiles/design-critic/SOUL.md">SOUL</a><a href="../profiles/design-critic/config.yaml">Базовый config</a><a href="../profiles/design-critic/distribution.yaml">Дистрибутив</a></div></article>
+</div>
+<article class="card panel" style="margin-top:12px"><h3>Общие настройки Home</h3><p>Во всех четырёх ролях записаны <code>openai-codex / gpt-6.2-sol</code> и локальный terminal backend. У директора, визуального дизайнера и инженера список CLI в Home также включает <code>browser</code>, <code>code_execution</code>, <code>computer_use</code>, <code>file</code>, <code>kanban</code>, <code>mobile_device</code>, <code>terminal</code>, <code>video</code>, <code>vision</code> и <code>workflows</code>. <code>image_gen</code> явно выбран у визуального дизайнера. В базовых конфигах всех ролей указаны <code>no_mcp</code> и отключённая долговременная память. Все поставляемые фрагменты MCP имеют <code>enabled: false</code>. <code>google</code>, <code>qqbot</code> и <code>weixin</code> отмечены в Home как локальные плагины Hermes. Карточки Studio назначают роли и Skills через Kanban.</p><p class="dim">Все четыре установленных профиля указывают на выделенный Source <code>.studio/sources/design-main-home</code>, его текущий HEAD <code>22cc2a0</code>. Метка Source определяет путь обновления. Состояние новых сессий и доступность внешней авторизации здесь не перепроверялись.</p><div class="refs"><a href="../README.md#профили-и-доска">Профили и Home</a><a href="../scripts/configure-project-files.py">Локальный project-files</a><a href="https://hermesagent.com/docs/reference/mcp-config-reference">Конфигурация MCP в Hermes</a></div></article>
+</section>
+
+<section id="tools" class="group anchor">
+<div class="group-head"><h2>Инвентарь инструментов</h2><p class="dim">Skill задаёт процедуру, MCP даёт вызовы сервера, плагин расширяет Hermes, CLI или библиотека выполняет работу локально.</p></div>
+<div class="panel"><div class="filter">
+<label>Поиск<input id="search" type="search" placeholder="Например, motion или review-files"></label>
+<label>Роль<select id="by-role"><option value="">Все роли</option><option value="director">design-director</option><option value="visual">visual-designer</option><option value="engineer">frontend-engineer</option><option value="critic">design-critic</option></select></label>
+<label>Тип<select id="by-kind"><option value="">Все типы</option><option>Skill</option><option>MCP</option><option>Плагин</option><option>Инструмент</option></select></label></div>
+<p class="count" id="count" aria-live="polite"></p>
+<table class="table-tools"><thead><tr><th scope="col" style="width:29%">Инструмент и профиль</th><th scope="col">Назначение и доступ</th></tr></thead><tbody id="tool-rows"></tbody></table>
+</div></section>
+
+<section id="evidence" class="group anchor">
+<div class="group-head"><h2>Что проверяет каждый этап</h2><p class="dim">Один SHA сборки связывает QA, просмотр и финальную выдачу. У пакета иллюстраций своя квитанция и манифест.</p></div>
+<div class="scroll panel" role="region" aria-label="Таблица доказательств и условий перехода" tabindex="0"><table class="wide-table"><thead><tr><th style="width:24%" scope="col">Переход</th><th scope="col">Доказательство</th><th style="width:27%" scope="col">Условие продолжения</th></tr></thead><tbody>
+<tr><td>Ранняя проба A/B</td><td>Одинаковые контент, CTA и mock-данные. Четыре стартовых кадра A/B на 1440×900 и 390×844, технический <code>concept-check</code> и SHA сравнения. Проверка полного сценария и axe относятся к QA реализации.</td><td>Критик оценил обе версии. Выбор записан для актуального круга.</td></tr>
+<tr><td>Пакет ассетов</td><td><code>asset_receipt</code>, <code>package_review</code>, <code>ASSETS.md</code>, происхождение и права, SHA файлов, crop, alt и оригиналы. При B1 поля связываются с <code>package_check</code> и фактическими сценами.</td><td>Инженер и критик используют один <code>visual_card_id</code>.</td></tr>
+<tr><td>Сборка и Chromium</td><td>Runner фиксирует байты, проходит интерактивные сценарии, axe и ширины 1440, 834, 390, 320 px. Для motion сценарий фиксирует действие и состояния, normal / reduced motion, при запросе — WebM и PNG-полосу.</td><td>Технический PASS и доступные кадры обязательных состояний.</td></tr>
+<tr><td>Публикация</td><td><code>review.json</code> связывает сборку с полным <code>qa.json</code>, PNG, брифами, покрытием, выбранными исходниками и Git SHA для финального QA. Длинный QA может передаваться побайтно сверенными частями через <code>qa_parts/index.json</code>.</td><td>Критик может прочитать документы и сверить их с инженерной карточкой.</td></tr>
+<tr><td>Независимый gate</td><td>Критик проверяет снимок, видимость CTA на mobile, охват сценариев, пакет и критерии движения, когда применимо. Происхождение, бриф и покрытие сверяются через <code>preview --review … --verify</code>; результат передаётся критику.</td><td><code>READY_FOR_REVIEW</code> при QA PASS, независимом PASS того же кандидата и отсутствии открытого major.</td></tr>
+</tbody></table></div>
+<div class="refs"><a href="../README.md#чистая-установка-review-files">Настройка доступа и публикация</a><a href="../qa/run.mjs">QA runner</a><a href="../qa/review-snapshot.mjs">Снимок</a><a href="../qa/preview.mjs">Проверка и preview</a><a href="../docs/EXECUTION_PLAN.md#правило-ready_for_review">Критерии готовности</a></div>
+<div class="cards" style="margin-top:16px">
+<article class="card panel"><h3>Граница чтения критика</h3><p>Скрипт <code>studio-review-access.rb</code> открывает один scoped-доступ в профиле. Указанный оператором board/task сверяется с идентификаторами worker и его попытки. Сервер читает только опубликованные каталоги и четыре справочника Skills. Для managed-режима разрешены <code>read_text_file</code>, <code>read_multiple_files</code> и <code>read_media_file</code>. После завершения доступ закрывается. Для другого независимого браузерного прогона директор назначает отдельную карточку и передаёт её отчёт критику.</p><p class="dim">Ограничение применяется маршрутом инструментов и файловым сервером. Workers работают в доверенном локальном окружении Mac.</p><div class="refs"><a href="../scripts/studio-review-access.rb">Scoped access</a><a href="../profiles/design-critic/integrations/mcp/review-files.yaml">Базовый MCP</a></div></article>
+<article class="card panel"><h3>Подтверждённые примеры</h3><ul><li>«Очередь обращений» <code>54807604d411…</code> — инженер <code>t_933a21eb</code> с техническим PASS, критик <code>t_624fcc86</code> с независимым PASS.</li><li>Контроль слабой иллюстрации <code>t_561ef570</code> — технический PASS при независимом <code>REQUEST_CHANGES</code>.</li><li>Финальные «Сумерки» <code>368ef4b0a6a9…</code> — независимый <code>PASS / READY_FOR_REVIEW</code> в <code>t_d5877dd5</code>.</li></ul><p>Данные сверены по сохранённой приёмке P0 и read-only снимку доски <code>studio-design</code>. Приёмка Motion P3 отдельно подтверждает движение и повтор ревью с частями QA.</p><div class="refs"><a href="STUDIO_P0_ACCEPTANCE.md">Сквозные пилоты</a><a href="MOTION_P3_ACCEPTANCE.md#независимый-вердикт">Motion P3</a><a href="P5_EXECUTION_PLAN.md#сквозной-результат">P5</a></div></article>
+</div>
+<p class="refs">В ранних архитектурных документах три профиля обозначают короткую ветку, а фраза «Критик снимает» описывает независимое ревью шире рабочего контракта. В профилях кадры производит QA, а для отдельного перезапуска директор может назначить браузерную пробу. P4 добавил версионное производство иллюстраций, P5 — инструменты по задачам и доставку QA, P6 — раннее A/B и запись движения. <a href="ARCHITECTURE.md">Архитектурное решение</a><a href="WORKFLOW.md#протокол-независимого-ревью">Workflow</a><a href="../profiles/design-director/SOUL.md">Инструкция директора</a><a href="EXECUTION_PLAN.md#p4-производство-иллюстраций">Этапы поставки</a></p>
+</section>
+</main>
+<footer class="foot"><div class="wrap">Визуальная основа — палитра и типографика демо B3. <a href="../examples/dashboard/src/style.css">Токены B3</a><span> · </span><a href="../config/tools.lock.yaml">Закреплённые версии</a><span> · </span><a href="WORKFLOW.md">Рабочий процесс</a></div></footer>
+<script type="application/json" id="inventory-data">
+[
+  {"id":"tool-0","kind":"Skill","name":"21st-ui-explore","roles":["director"],"use":"Сравнение визуальных направлений по референсам 21st.","status":"Нужны назначение и доступ к каталогу.","url":"../profiles/design-director/skills/21st-ui-explore/SKILL.md","version":null,"methods":null},
+  {"id":"tool-1","kind":"Skill","name":"21st-ui-reference","roles":["director"],"use":"Поиск конкретных визуальных паттернов и референсов в 21st.","status":"Нужны назначение и доступ к каталогу.","url":"../profiles/design-director/skills/21st-ui-reference/SKILL.md","version":null,"methods":null},
+  {"id":"tool-2","kind":"Skill","name":"design-taste-frontend-v1","roles":["director"],"use":"Ориентиры Taste для отличимой композиции и визуальной дисциплины.","status":"При явном назначении для концепции.","url":"../profiles/design-director/skills/design-taste-frontend-v1/SKILL.md","version":null,"methods":null},
+  {"id":"tool-3","kind":"Skill","name":"frontend-design","roles":["director"],"use":"Выразительная арт-дирекция, типографика, композиция и целостный визуальный характер.","status":"Базовый навык директора. Может назначаться в корневой карточке.","url":"../profiles/design-director/skills/frontend-design/SKILL.md","version":null,"methods":null},
+  {"id":"tool-4","kind":"Skill","name":"hallmark-hermes","roles":["director"],"use":"Структура страницы, ритм, типографика, тема и анализ оригинальности концепции по Hallmark.","status":"При явном назначении в карточке директора.","url":"../profiles/design-director/skills/hallmark-hermes/SKILL.md","version":null,"methods":null},
+  {"id":"tool-5","kind":"Skill","name":"motion-art-direction","roles":["director"],"use":"Интервью, два подтверждения в Interactive, ранний A/B и контракт ключевой сцены с состояниями «до / акцент / после».","status":"Открывается в новом Interactive-брифе и при возобновлении. Для выразительного hero задаёт раннее ревью в обоих режимах.","url":"../profiles/design-director/skills/motion-art-direction/SKILL.md","version":null,"methods":null},
+  {"id":"tool-6","kind":"Skill","name":"ui-ux-pro-max","roles":["director"],"use":"Локальный каталог UX-паттернов, типографики и токенов. При необходимости использует Python search.py.","status":"Для назначенной задачи на дизайн-систему.","url":"../profiles/design-director/skills/ui-ux-pro-max/SKILL.md","version":null,"methods":null},
+  {"id":"tool-7","kind":"Skill","name":"asset-production","roles":["visual"],"use":"Готовит пробы A/B, предметные материалы и версионные пакеты с происхождением, квитанцией, web-вариантами и PNG.","status":"Назначается в карточках concept-proof, material-study и выпуска пакета.","url":"../profiles/visual-designer/skills/asset-production/SKILL.md","version":null,"methods":null},
+  {"id":"tool-8","kind":"Skill","name":"hairline-adopt","roles":["visual"],"use":"Перестраивает предоставленный SVG в интерактивную изометрию Hairline, сохраняет источник и MIT notice.","status":"Для задачи с разрешённым входным SVG.","url":"../profiles/visual-designer/skills/hairline-adopt/SKILL.md","version":null,"methods":null},
+  {"id":"tool-9","kind":"Skill","name":"hairline-create","roles":["visual"],"use":"Создаёт автономную интерактивную изометрическую иллюстрацию по замыслу. Передаёт HTML, PNG и статичное состояние.","status":"Для целевой изометрической задачи.","url":"../profiles/visual-designer/skills/hairline-create/SKILL.md","version":null,"methods":null},
+  {"id":"tool-10","kind":"Skill","name":"21st-ui-build","roles":["engineer"],"use":"Выбирает компонент 21st, проверяет его исходник и адаптирует под текущий проект.","status":"При назначении и подтверждённом доступе, через 21st CLI.","url":"../profiles/frontend-engineer/skills/21st-ui-build/SKILL.md","version":null,"methods":null},
+  {"id":"tool-11","kind":"Skill","name":"animate","roles":["engineer"],"use":"Проектирует и реализует осмысленное движение, тайминг и прерывание.","status":"По сценарию создания анимации.","url":"../profiles/frontend-engineer/skills/animate/SKILL.md","version":null,"methods":null},
+  {"id":"tool-12","kind":"Skill","name":"choreograph","roles":["engineer"],"use":"Координирует последовательность и связь нескольких движущихся элементов.","status":"Для согласованного сложного перехода.","url":"../profiles/frontend-engineer/skills/choreograph/SKILL.md","version":null,"methods":null},
+  {"id":"tool-13","kind":"Skill","name":"emil-design-eng","roles":["engineer"],"use":"Полировка состояний нажатия и наведения, popover, drag, таймингов и микроинтеракций.","status":"По сценарию, когда подходит профиль взаимодействия.","url":"../profiles/frontend-engineer/skills/emil-design-eng/SKILL.md","version":null,"methods":null},
+  {"id":"tool-14","kind":"Skill","name":"frontend-design-implementation","roles":["engineer"],"use":"Берёт утверждённые брифы и пакет, ведёт исходники, запускает QA и оформляет handoff замороженной сборки.","status":"Основной Skill карточки реализации или исправления.","url":"../profiles/frontend-engineer/skills/frontend-design-implementation/SKILL.md","version":null,"methods":null},
+  {"id":"tool-15","kind":"Skill","name":"gsap-scrolltrigger","roles":["engineer"],"use":"Реализация pin, scrub и scroll-linked timeline с ограничением области и проверкой возврата.","status":"При утверждённом применении GSAP.","url":"../profiles/frontend-engineer/skills/gsap-scrolltrigger/SKILL.md","version":null,"methods":null},
+  {"id":"tool-16","kind":"Skill","name":"impeccable","roles":["engineer"],"use":"Аудит и полировка интерфейса с локальными рецептами и закреплённым движком.","status":"По назначению, движок 0.1.39. Финальный независимый вердикт остаётся у критика.","url":"../profiles/frontend-engineer/skills/impeccable/SKILL.md","version":null,"methods":null},
+  {"id":"tool-17","kind":"Skill","name":"motion-effect-adoption","roles":["engineer"],"use":"Переносит одну motion-сцену из брифа, исходника HorizonX или публичного источника. Проверяет reduced motion, fallback и поведение в preview.","status":"Назначается при принятой сцене. Локальный исходник HorizonX передаёт директор.","url":"../profiles/frontend-engineer/skills/motion-effect-adoption/SKILL.md","version":null,"methods":null},
+  {"id":"tool-18","kind":"Skill","name":"pick-ui-library","roles":["engineer"],"use":"Выбирает подходящую библиотеку для компонентного сценария текущего стека.","status":"Когда проекту действительно нужна библиотека.","url":"../profiles/frontend-engineer/skills/pick-ui-library/SKILL.md","version":null,"methods":null},
+  {"id":"tool-19","kind":"Skill","name":"remove-animations","roles":["engineer"],"use":"Удаляет лишнее движение из частых и функциональных сценариев.","status":"По задаче упрощения motion.","url":"../profiles/frontend-engineer/skills/remove-animations/SKILL.md","version":null,"methods":null},
+  {"id":"tool-20","kind":"Skill","name":"shadcn","roles":["engineer"],"use":"Использует существующий components.json, просматривает реестр и устанавливает выбранный компонент через закреплённый CLI.","status":"По назначению для проекта с настроенным registry.","url":"../profiles/frontend-engineer/skills/shadcn/SKILL.md","version":null,"methods":null},
+  {"id":"tool-21","kind":"Skill","name":"vercel-react-best-practices","roles":["engineer"],"use":"Точечный аудит React по рендерингу, производительности и загрузке.","status":"Для назначенного аудита исходников.","url":"../profiles/frontend-engineer/skills/vercel-react-best-practices/SKILL.md","version":null,"methods":null},
+  {"id":"tool-22","kind":"Skill","name":"hallmark-audit","roles":["critic"],"use":"Аудит иерархии, ритма, оригинальности и композиционных штампов по Hallmark.","status":"Для назначенного независимого ревью.","url":"../profiles/design-critic/skills/hallmark-audit/SKILL.md","version":null,"methods":null},
+  {"id":"tool-23","kind":"Skill","name":"impeccable-critique","roles":["critic"],"use":"Применяет рубрику композиции и взаимодействия к опубликованным кадрам.","status":"Для назначенного независимого ревью.","url":"../profiles/design-critic/skills/impeccable-critique/SKILL.md","version":null,"methods":null},
+  {"id":"tool-24","kind":"Skill","name":"review-animations","roles":["critic"],"use":"Сверяет назначенные сцены с исходниками, кадрами, reduced motion и наблюдаемыми переходами.","status":"Для движения дополнительно к visual-qa.","url":"../profiles/design-critic/skills/review-animations/SKILL.md","version":null,"methods":null},
+  {"id":"tool-25","kind":"Skill","name":"visual-qa","roles":["critic"],"use":"Визуальная оценка A/B, собранного frontend или самостоятельной серии по опубликованным кадрам и техническому QA.","status":"Основной Skill отдельной карточки критика.","url":"../profiles/design-critic/skills/visual-qa/SKILL.md","version":null,"methods":null},
+  {"id":"tool-26","kind":"Skill","name":"web-design-guidelines","roles":["critic"],"use":"Проверяет назначенные исходники на UX, доступность и интерфейсные состояния.","status":"При явном аудите опубликованного исходника.","url":"../profiles/design-critic/skills/web-design-guidelines/SKILL.md","version":null,"methods":null},
+  {"id":"tool-27","kind":"MCP","name":"horizonx","roles":["director"],"use":"Поиск шаблонов и motion-эффектов, просмотр состава пакета, скачивание и экспорт исходника.","status":"Доступен в CLI директора. OAuth, поиск и чтение карточки проверены. Скачивание и экспорт используют квоту.","url":"../profiles/design-director/integrations/mcp/horizonx.yaml","version":null,"methods":"get_quota, browse_catalogue, search_library, get_library_item, download_library_item, search_components, get_component, export_component"},
+  {"id":"tool-28","kind":"MCP","name":"chrome-devtools","roles":["engineer"],"use":"Диагностика DOM, сети и performance trace в изолированном браузере. В шаблоне отключена оценка JavaScript.","status":"Опциональный фрагмент, отдельная проба P5. В рабочем CLI инженера не выбран.","url":"../profiles/frontend-engineer/integrations/mcp/chrome-devtools.yaml","version":"1.15.0","methods":"list_pages, navigate_page, take_snapshot, take_screenshot, list_network_requests, get_network_request, performance_start_trace, performance_stop_trace"},
+  {"id":"tool-29","kind":"MCP","name":"review-files","roles":["critic"],"use":"Read-only чтение опубликованных снимков, исходников аудита и справочников через ограниченные корни.","status":"В Home запись активна, но CLI критика в покое выбирает no_mcp. Managed worker получает scoped alias.","url":"../profiles/design-critic/integrations/mcp/review-files.yaml","version":"2.4.2","methods":"read_text_file, read_multiple_files, read_media_file, list_directory, search_files"},
+  {"id":"tool-30","kind":"MCP","name":"blender","roles":["visual"],"use":"Читает сводку объектов активной сцены по локальному bridge.","status":"Опциональный 3D-фрагмент, локальный Blender и stdio. В рабочем Home не подключён.","url":"../profiles/visual-designer/integrations/mcp/blender.yaml","version":"1.0.3","methods":"get_objects_summary"},
+  {"id":"tool-31","kind":"MCP","name":"21st","roles":["director"],"use":"Поиск компонентов и сайтов и чтение конкретного компонента.","status":"Фрагмент выключен, требуется API-ключ 21st.","url":"../profiles/design-director/integrations/mcp/21st.yaml","version":null,"methods":"search, search_sites, get_component"},
+  {"id":"tool-32","kind":"MCP","name":"details","roles":["director"],"use":"Поиск и чтение визуальных референсов.","status":"Фрагмент выключен, требуется OAuth.","url":"../profiles/design-director/integrations/mcp/details.yaml","version":null,"methods":"search_inspirations, get_inspiration"},
+  {"id":"tool-33","kind":"MCP","name":"mobbin","roles":["director"],"use":"Поиск продуктовых экранов, секций и пользовательских потоков.","status":"Фрагмент выключен, требуется OAuth.","url":"../profiles/design-director/integrations/mcp/mobbin.yaml","version":null,"methods":"search_screens, search_flows, search_sections"},
+  {"id":"tool-34","kind":"MCP","name":"context7","roles":["engineer"],"use":"Идентификация публичной библиотеки и получение её документации.","status":"В рабочем CLI инженера выбран. Состояние учётных данных не проверялось.","url":"../profiles/frontend-engineer/integrations/mcp/context7.yaml","version":null,"methods":"resolve-library-id, query-docs"},
+  {"id":"tool-35","kind":"MCP","name":"open-design","roles":["director"],"use":"Чтение проектов и файлов из локального демона OpenDesign.","status":"Опциональный фрагмент директора, внешний daemon и loopback. В рабочем CLI Studio не подключён.","url":"../profiles/design-director/integrations/mcp/open-design.yaml","version":"0.27.3","methods":"list_projects, get_project, list_files, get_file"},
+  {"id":"tool-36","kind":"MCP","name":"playwright","roles":["director","engineer"],"use":"Публичные референсы и диагностический просмотр DOM, PNG и клавиатуры в изолированном headless Chromium.","status":"Подключён у директора. В поставке общий фрагмент для инженера, в его рабочем CLI не выбран.","url":"../profiles/design-director/integrations/mcp/playwright.yaml","version":"0.0.86","methods":"browser_navigate, browser_snapshot, browser_take_screenshot, browser_press_key, browser_resize, browser_close"},
+  {"id":"tool-37","kind":"MCP","name":"shadcn","roles":["engineer"],"use":"Читает реестры, ищет и показывает компоненты из настроенного проекта, включая React Bits или Astryx при их регистрации.","status":"Условный фрагмент инженера. Установка в проект идёт отдельным CLI. В рабочем Home не подключён.","url":"../profiles/frontend-engineer/integrations/mcp/shadcn.yaml","version":"4.24.1","methods":"get_project_registries, search_items_in_registries, view_items_in_registries"},
+  {"id":"tool-38","kind":"MCP","name":"storybook","roles":["engineer"],"use":"Читает документацию и открывает preview отдельных stories из запущенного Storybook.","status":"Условный фрагмент инженера. Нужен Storybook с addon. В рабочем Home не подключён.","url":"../profiles/frontend-engineer/integrations/mcp/storybook.yaml","version":"11.0.3","methods":"docs-list, docs-show, stories-preview"},
+  {"id":"tool-39","kind":"MCP","name":"project-files","roles":["director","visual","engineer"],"use":"Читает локальные утверждённые файлы и медиа через пять файловых методов, с флагами read-only и confine-roots.","status":"Локальная надстройка рабочего Home. В поставляемых config отсутствует.","url":"../scripts/configure-project-files.py","version":"","methods":"read_text_file, read_multiple_files, read_media_file, list_directory, search_files"},
+  {"id":"tool-40","kind":"MCP","name":"review-files-scoped","roles":["critic"],"use":"Открывает опубликованные каталоги и справочники для одной managed-карточки. Требует совпадение доски и карточки и корректный идентификатор попытки.","status":"Временный alias, оператор открывает после разрешения владельца и закрывает после работы. На момент среза alias отсутствует.","url":"../scripts/studio-review-access.rb","version":"","methods":"read_text_file, read_multiple_files, read_media_file"},
+  {"id":"tool-41","kind":"Плагин","name":"Design Discovery","roles":["director"],"use":"Три visual specimens, выбор и экспорт DESIGN.md в Desktop.","status":"Opt-in, прошёл отдельный пилот. В рабочем каталоге директорского профиля отсутствует.","url":"../profiles/design-director/integrations/plugins/design-discovery.yaml","version":"0.1.1","methods":null},
+  {"id":"tool-42","kind":"Плагин","name":"Advanced Delegation","roles":["director"],"use":"Разовая короткая задача через delegate_task и profile_routes, пример разрешённого ребёнка design-critic. Эффективные инструменты ребёнка зависят от родителей и политики Hermes.","status":"Opt-in, отдельная проба с ограниченным маршрутом. В рабочем каталоге директора отсутствует.","url":"../profiles/design-director/integrations/plugins/advanced-delegation.yaml","version":"1.2.0","methods":null},
+  {"id":"tool-43","kind":"Плагин","name":"openai-codex image generation","roles":["visual"],"use":"Встроенный провайдер image_generate для оригиналов с фиксацией происхождения.","status":"Выбран в config и Home. P4 фиксирует пробу генерации.","url":"../profiles/visual-designer/config.yaml","version":"1.0.0","methods":null},
+  {"id":"tool-44","kind":"Плагин","name":"Mock Review / Design Review / Workflows","roles":["director"],"use":"Кандидаты для браузерной разметки или отдельного DAG-исполнителя.","status":"Исследованы как расширения. Текущая цепочка согласования использует отдельные карточки Hermes Kanban.","url":"STUDIO_IMPROVEMENT_BACKLOG.md","version":null,"methods":null},
+  {"id":"tool-45","kind":"Инструмент","name":"Hermes Kanban","roles":["director","visual","engineer","critic"],"use":"Долговечные карточки, назначение профиля, зависимости, повторы и уведомления. Основные вызовы kanban_create, kanban_show, kanban_block, kanban_complete.","status":"Базовая инфраструктура Studio.","url":"WORKFLOW.md","version":"0.23.6","methods":null},
+  {"id":"tool-46","kind":"Инструмент","name":"clarify / needs_input","roles":["director"],"use":"Панель для независимых вопросов в живом Desktop-чате и возобновляемое ожидание из карточки.","status":"clarify опционален для живого чата после выбора toolset, needs_input — штатный путь карточки.","url":"../profiles/design-director/skills/motion-art-direction/INTERACTIVE.md","version":null,"methods":null},
+  {"id":"tool-47","kind":"Инструмент","name":"Playwright / Chromium / axe","roles":["visual","engineer"],"use":"Локальный npm runner, изолированный браузер, screenshots, сценарии и accessibility. В concept-check используется отдельная ветка Playwright с A/B.","status":"Исполняемый QA. Playwright MCP используется отдельно для референсов и диагностики.","url":"../package.json","version":"1.65.2","methods":null},
+  {"id":"tool-48","kind":"Инструмент","name":"Node / npm / Git / Vite / TypeScript","roles":["engineer"],"use":"Установка по lockfile и повтор сборки по Git provenance. Для статичного кандидата применяется static recipe, для dashboard — TS и Vite.","status":"Локальная сборка и verification в checkout.","url":"../qa/build-provenance.mjs","version":"Node 26.7.0","methods":null},
+  {"id":"tool-49","kind":"Инструмент","name":"React / Three.js / WebGL","roles":["engineer"],"use":"B3 dashboard использует React. B5 и пространственный motion используют Three.js с интерактивным 3D и статичным fallback.","status":"По сценарию проекта.","url":"../package.json","version":null,"methods":null},
+  {"id":"tool-50","kind":"Инструмент","name":"CSS / WAAPI / GSAP / Lenis","roles":["engineer"],"use":"Нативные переходы и прокрутка покрывают обычный случай. GSAP используется для согласованных pin/scrub. Lenis допускается после сравнения с нативным жестом.","status":"Подбираются под сцену, в том числе по reduced motion, touch и клавиатуре.","url":"../profiles/frontend-engineer/skills/motion-effect-adoption/TOOLING.md","version":null,"methods":null},
+  {"id":"tool-51","kind":"Инструмент","name":"FFmpeg / ffprobe / cwebp","roles":["visual","engineer"],"use":"Кадрирование, оптимизация и проверка размеров ассетов. FFmpeg и ffprobe делают PNG-полосу из браузерной записи.","status":"Локальная медиаобработка, cwebp квалифицирован для WebP в P5.","url":"P5_EXECUTION_PLAN.md","version":"FFmpeg 8.1.2","methods":null},
+  {"id":"tool-52","kind":"Инструмент","name":"21st CLI / shadcn CLI","roles":["engineer"],"use":"Получение и установка выбранного компонента после проверки его исходника и registry.","status":"При отдельном назначении и доступности реестра.","url":"../profiles/frontend-engineer/integrations/mcp/package-lock.json","version":"21st 1.18.1 · shadcn 4.24.1","methods":null},
+  {"id":"tool-53","kind":"Инструмент","name":"review preview / verify","roles":["engineer"],"use":"Сверяет воспроизведённую Git-сборку, байты, происхождение, утверждённые брифы и покрытие. Раздаёт замороженный вариант на loopback для показа.","status":"Оператор или роль с терминалом выполняет сверку. Критик получает её результат.","url":"../qa/preview.mjs","version":null,"methods":null},
+  {"id":"tool-54","kind":"Инструмент","name":"Vision / native image input","roles":["director","visual","critic"],"use":"Директор и визуальная роль используют встроенное зрение. Критик получает PNG от MCP как нативные изображения модели.","status":"У критика самостоятельный toolset vision выключен.","url":"../profiles/design-critic/config.yaml","version":null,"methods":null}
+]
+</script>
+<script>
+const roles = { director: 'design-director', visual: 'visual-designer', engineer: 'frontend-engineer', critic: 'design-critic' };
+const steps = {
+  brief: { role:'director', name:'Директор', sub:'Бриф и решение', title:'Бриф и утверждённое направление', body:'Директор фиксирует продуктовую цель, требования к mock и ключевое действие. В Interactive получает согласие на пробу, затем утверждение актуального направления. В Autonomous оформляет свой выбор.', out:'PRODUCT.md, DESIGN.md и ID производственных карточек.', url:'../profiles/design-director/SOUL.md' },
+  discovery: { role:'director', name:'Директор', sub:'Discovery', title:'Бриф и постановка A/B', body:'Директор создаёт три последовательные карточки с одним studio_round. Черновик содержит два разных образа, один заголовок, CTA, mock-данные и критерии кадрирования.', out:'CONCEPTS.md и карточки concept-proof → concept-review → concept-decision.', url:'../profiles/design-director/skills/motion-art-direction/CONCEPT_REVIEW.md' },
+  proof: { role:'visual', name:'Визуальный дизайнер', sub:'concept-proof', title:'Сравнимые визуальные пробы', body:'Визуальный дизайнер готовит локальные страницы A/B. Chromium делает четыре кадра, проверяет положение заголовка и CTA, горизонтальное переполнение и ограничения запросов. При заданном concept-spec проверяет изображения и геометрию.', out:'Технический QA, четыре PNG и SHA сравнения.', url:'../profiles/visual-designer/skills/asset-production/SKILL.md' },
+  early: { role:'critic', name:'Критик', sub:'concept-review', title:'Независимая оценка A/B', body:'Критик читает нейтральные кадры и QA. Оценивает доминанту, видимость CTA, свет, материал и мобильное кадрирование. Для движения использует опубликованные состояния и запись.', out:'metadata.concept_review с ACCEPT либо REQUEST_CHANGES по каждому варианту и тем же SHA.', url:'../profiles/design-critic/skills/visual-qa/SKILL.md' },
+  decision: { role:'director', name:'Директор', sub:'concept-decision', title:'Решение по тому же снимку', body:'Директор сверяет хеш с concept-proof и оценки обоих вариантов. В Interactive получает выбор владельца. В Autonomous выбирает по доказательствам. Если оба варианта отклонены, блокирует решение для нового круга.', out:'Утверждённые брифы и родитель первой производственной карточки.', url:'../profiles/design-director/skills/motion-art-direction/CONCEPT_REVIEW.md' },
+  assets: { role:'visual', name:'Визуальный дизайнер', sub:'Пакет по необходимости', title:'Версионный пакет иллюстраций', body:'Новый пакет нужен для оригинальных ассетов или переиздания. Готовый согласованный пакет директор сверяет по квитанции и результату публикации. При отсутствии такой работы инженер зависит сразу от директора.', out:'assets/incoming/<task-id>/, asset_receipt, package_review.', url:'../profiles/visual-designer/skills/asset-production/SKILL.md' },
+  series: { role:'visual', name:'Визуальный дизайнер', sub:'Пакет иллюстраций', title:'Пакет самостоятельной серии', body:'Визуальный дизайнер выпускает полный набор согласованных кадров и web-вариантов. Критик получает опубликованное превью пакета напрямую.', out:'ASSETS.md, SHA файлов, PNG всех согласованных кадрирований и package_review.', url:'../profiles/visual-designer/skills/asset-production/SKILL.md' },
+  engineer: { role:'engineer', name:'Frontend-инженер', sub:'Сборка и Chromium QA', title:'Реализация и технический QA', body:'Инженер реализует согласованные сценарии на mock-данных и запускает QA checkout. Для поставки фиксируются Git SHA, контрольная сумма байтов, бриф и доказательства по сценариям.', out:'build_path, build_sha256, qa_status, qa_report и review_snapshot.', url:'../profiles/frontend-engineer/skills/frontend-design-implementation/SKILL.md' },
+  final: { role:'critic', name:'Критик', sub:'Независимое ревью', title:'Визуальный вердикт по сборке', body:'Критик читает scoped-снимок, сверяет QA и тот же SHA, рассматривает кадры и бриф. Если обязательное доказательство отсутствует, блокирует карточку и сообщает, чего не хватает.', out:'PASS, REQUEST_CHANGES или блокировка с ID карточки и SHA кандидата.', url:'../profiles/design-critic/SOUL.md' },
+  seriesReview: { role:'critic', name:'Критик', sub:'Ревью серии', title:'Вердикт по самостоятельному пакету', body:'Критик сопоставляет кадры и исходное направление, смотрит обязательные размеры и цельность серии. При дефекте создаёт карточку визуального дизайнера для переиздания и повторного просмотра.', out:'PASS или REQUEST_CHANGES, visual_card_id и путь к пакету.', url:'../profiles/design-critic/SOUL.md' },
+  ready: { name:'Выдача владельцу', sub:'READY_FOR_REVIEW', title:'Готовность конкретного кандидата', body:'Директор сверяет актуальное решение, инженерный QA, независимый вердикт, отсутствие открытого major и пакет по Git SHA. После проверки снимок можно открыть через локальный preview.', out:'Готовый к просмотру URL и доказательства той же сборки.', url:'EXECUTION_PLAN.md#правило-ready_for_review' },
+  readySeries: { name:'Выдача владельцу', sub:'PASS по пакету', title:'Принятая серия иллюстраций', body:'Итог содержит ID принятого пакета, его вердикт, манифест и пути к материалам и опубликованным превью.', out:'Версионный пакет, его квитанция и независимый PASS.', url:'P4_ACCEPTANCE.md' }
+};
+const routes = {
+  site:{ids:['brief','assets','engineer','final','ready'], text:'Пунктир — переход от директора к инженеру, если новый пакет ассетов не требуется.'},
+  hero:{ids:['discovery','proof','early','decision','assets','engineer','final','ready'],text:'Первая линия — раннее сравнение. Затем начинается производство. Пунктир ведёт от решения сразу к инженеру при готовых материалах.'},
+  series:{ids:['brief','series','seriesReview','readySeries'],text:'Для самостоятельной серии критик получает опубликованный пакет напрямую от визуального дизайнера.'}
+};
+const graph = document.querySelector('#graph');
+const svgNS = 'http://www.w3.org/2000/svg';
+const compact = window.matchMedia('(max-width: 750px)');
+let current = 'site';
+let selected = routes[current].ids[0];
+
+function svg(tag, attrs, value) {
+  const el = document.createElementNS(svgNS, tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (value) el.textContent = value;
+  return el;
+}
+function linePath(a,b,w,h,vertical){
+  if (vertical) return `M ${a.x+w/2},${a.y+h} V ${b.y-5}`;
+  if (a.x===b.x) return `M ${a.x+w/2},${a.y+h} V ${b.y-5}`;
+  if (a.x<b.x) return `M ${a.x+w},${a.y+h/2} H ${b.x-5}`;
+  return `M ${a.x},${a.y+h/2} H ${b.x+w+5}`;
+}
+function draw(){
+  const {ids,text} = routes[current];
+  const mobile = compact.matches;
+  const rows = current === 'hero';
+  const w = mobile ? 248 : rows ? 237 : current === 'series' ? 237 : 200;
+  const h = 63;
+  const width = mobile ? 330 : 1136;
+  const height = mobile ? 58+ids.length*84 : rows ? 270 : 148;
+  const image = svg('svg',{id:'diagram',viewBox:`0 0 ${width} ${height}`,role:'group','aria-label':'Схема зависимостей между карточками'});
+  const defs = svg('defs',{});
+  const marker = svg('marker',{id:'arrow',viewBox:'0 0 8 8',refX:'7',refY:'4',markerWidth:'6',markerHeight:'6',orient:'auto'});
+  marker.append(svg('path',{d:'M0 0 L8 4 L0 8 Z',fill:'var(--olive)'}));
+  defs.append(marker);
+  image.append(defs);
+  image.append(svg('rect',{x:0,y:7,width,height:34,rx:2,class:'lane'}),svg('text',{x:15,y:29,class:'lane-title'},'Hermes Kanban'));
+  if (!mobile) image.append(svg('text',{x:147,y:29,class:'lane-sub'},'gateway · зависимости · отдельные попытки · notify+wake'));
+  const space = !mobile && !rows ? (width-22-w*ids.length)/(ids.length-1) : 43;
+  const positions = ids.map((_,i) => mobile ? {x:42,y:52+84*i} :
+    rows ? {x:27+(i<4?i:7-i)*(w+space),y:i<4?62:167} :
+    {x:11+i*(w+space),y:58});
+  for (let i=1;i<ids.length;i++){
+    const edge = svg('path',{id:`edge-${ids[i-1]}-${ids[i]}`,class:'edge',d:linePath(positions[i-1],positions[i],w,h,mobile),'marker-end':'url(#arrow)'});
+    edge.append(svg('title',{},`${steps[ids[i-1]].sub} → ${steps[ids[i]].sub}`));
+    image.append(edge);
+  }
+  if (current !== 'series'){
+    const a=positions[ids.indexOf(rows?'decision':'brief')], b=positions[ids.indexOf('engineer')];
+    const d = mobile ? `M${a.x},${a.y+h/2} H24 V${b.y+h/2} H${b.x-5}` :
+      rows ? `M${a.x+w},${a.y+h/2} H1114 V249 H${b.x+w/2} V${b.y+h+5}` :
+      `M${a.x+w/2},${a.y+h} V135 H${b.x+w/2} V${b.y+h+5}`;
+    const edge=svg('path',{id:'edge-approved-or-no-assets',class:'edge',d,'stroke-dasharray':'4 4','marker-end':'url(#arrow)'});
+    edge.append(svg('title',{},'Прямой маршрут при готовых материалах'));
+    image.append(edge);
+  }
+  ids.forEach((id,i)=>{
+    const step=steps[id],{x,y}=positions[i];
+    const node=svg('g',{id:`node-${id}`,class:`flow-node ${step.role||''}`,role:'button',tabindex:'0','aria-labelledby':`name-${id} detail-${id}`,'aria-pressed':String(id===selected)});
+    node.append(svg('rect',{x,y,width:w,height:h,rx:3}),svg('text',{id:`name-${id}`,x:x+12,y:y+26,class:'node-name'},step.name),document.createTextNode(' '),svg('text',{id:`detail-${id}`,x:x+12,y:y+46,class:'node-detail'},step.sub));
+    node.addEventListener('click',()=>pick(id));
+    node.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();pick(id);}});
+    const annotated=svg('g',{id:`step-${id}`});
+    annotated.append(svg('title',{},step.title),node);
+    image.append(annotated);
+  });
+  graph.replaceChildren(image);
+  document.querySelector('#diagram-caption').textContent=text;
+  pick(selected);
+}
+function pick(id){
+  selected=id;
+  for (const node of graph.querySelectorAll('.flow-node')) node.setAttribute('aria-pressed',String(node.id===`node-${id}`));
+  const step=steps[id];
+  const left=document.createElement('div'), right=document.createElement('div');
+  const h=document.createElement('h2');
+  h.textContent=step.title; left.append(h);
+  if(step.role){const port=document.createElement('a');port.href=`#role-${step.role}`;port.textContent=roles[step.role];left.append(port);}
+  const body=document.createElement('p'),out=document.createElement('p'),a=document.createElement('a');
+  body.textContent=step.body;
+  out.textContent=step.out;
+  a.href=step.url; a.textContent='Источник';
+  right.append(body,out,a);
+  document.querySelector('#node-info').replaceChildren(left,right);
+}
+for (const button of document.querySelectorAll('[data-route]')){
+  button.addEventListener('click',()=>{
+    current=button.dataset.route;
+    selected=routes[current].ids[0];
+    for(const choice of document.querySelectorAll('[data-route]')) choice.setAttribute('aria-pressed',String(choice===button));
+    draw();
+  });
+}
+compact.addEventListener('change',draw);
+draw();
+
+const entries=JSON.parse(document.querySelector('#inventory-data').textContent);
+const search=document.querySelector('#search'), byRole=document.querySelector('#by-role'), byKind=document.querySelector('#by-kind');
+function renderTable(){
+  const needle=search.value.trim().toLocaleLowerCase();
+  const shown=entries.filter(item=>(!byRole.value||item.roles.includes(byRole.value))&&(!byKind.value||item.kind===byKind.value)&&
+    [item.name,item.kind,item.use,item.status,item.methods,item.version,...item.roles.map(role=>roles[role])].join(' ').toLocaleLowerCase().includes(needle));
+  const rows=shown.map(item=>{
+    const row=document.createElement('tr');row.id=item.id;
+    const label=row.insertCell(), description=row.insertCell(), name=document.createElement('a'), metadata=document.createElement('span');
+    name.className='kind-name';name.textContent=item.name;name.href=item.url;
+    metadata.className='chip-label';metadata.textContent=[item.kind,item.version,item.roles.map(role=>roles[role]).join(' · ')].filter(Boolean).join(' · ');
+    label.append(name,metadata);
+    const use=document.createElement('p'), state=document.createElement('p');
+    use.textContent=item.use;state.className='dim';state.textContent=item.status;
+    description.append(use,state);
+    if(item.methods){const details=document.createElement('details'), summary=document.createElement('summary'), methods=document.createElement('code');
+      summary.textContent='Методы';methods.textContent=item.methods;details.append(summary,methods);description.append(details);}
+    return row;
+  });
+  document.querySelector('#tool-rows').replaceChildren(...rows);
+  document.querySelector('#count').textContent=shown.length?`Показано ${shown.length} из ${entries.length}`:'Совпадений нет. Измените запрос или сбросьте фильтр.';
+}
+search.addEventListener('input',renderTable);
+byRole.addEventListener('change',renderTable);
+byKind.addEventListener('change',renderTable);
+renderTable();
+
+const theme=document.querySelector('#theme');
+theme.addEventListener('click',()=>{
+  const dark=document.documentElement.dataset.theme!=='dark';
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  theme.setAttribute('aria-pressed',String(dark));
+  theme.textContent=dark?'Светлая тема':'Тёмная тема';
+});
+</script></body></html>

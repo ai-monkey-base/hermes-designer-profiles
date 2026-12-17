@@ -5,6 +5,16 @@ mcp_servers:
     auth: oauth
     trust: untrusted
     tools:
-      include: []
+      include:
+        - find_designs
+        - find_backgrounds
+        - search_prompts
+        - list_prompts
+        - get_related_prompts
+        - list_sections
+        - list_design_md
+        - list_backgrounds
+        - list_templates
+        - get_prompt
       prompts: false
       resources: false

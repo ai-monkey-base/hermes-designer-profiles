@@ -11,11 +11,12 @@ DISABLED = %w[terminal file browser code_execution computer_use desktop vision v
 SKILL_ROOTS = %w[hallmark-audit impeccable-critique review-animations web-design-guidelines].freeze
 
 home_arg, action, board, task, *arguments = ARGV
+evidence = arguments.shift(2).last if action == 'open' && arguments.first == '--evidence'
 valid_owner = board&.match?(/\A[a-z0-9][a-z0-9_-]*\z/) && task&.match?(/\At_[a-z0-9]+\z/)
 unless home_arg && (%w[open serve].include?(action) && valid_owner && !arguments.empty? ||
                     action == 'close' && valid_owner && arguments.empty? ||
                     action == 'restrict' && board.nil?)
-  abort 'Usage: studio-review-access.rb <HERMES_HOME> restrict | open <board> <task-id> <review.json|package.json> [...] | close <board> <task-id>'
+  abort 'Usage: studio-review-access.rb <HERMES_HOME> restrict | open <board> <task-id> [--evidence <request.json>] <review.json|package.json> [...] | close <board> <task-id>'
 end
 
 home = Pathname(home_arg).realpath
@@ -67,6 +68,13 @@ File.open(critic.join('.studio-review-access.lock'), File::RDWR | File::CREAT, 0
     base = servers.fetch('review-files')
     command = Pathname(base.fetch('command'))
     abort 'Configure the local review-files executable first' unless base['enabled'] && command.absolute? && File.executable?(command)
+    if evidence
+      manifests = arguments.map { |artifact| Pathname(artifact).expand_path.to_s }
+                           .select { |artifact| File.basename(artifact) == 'review.json' }
+      preflight = File.join(__dir__, 'studio-review-preflight.mjs')
+      abort 'Scoped review preflight failed; access was not opened' unless
+        system('node', preflight, File.expand_path(evidence), home.to_s, board, task, command.to_s, *manifests)
+    end
     skills = SKILL_ROOTS.map { |name| critic.join('skills', name) }.select(&:directory?).map(&:to_s)
     servers[ALIAS] = {
       'enabled' => true, 'command' => RbConfig.ruby,

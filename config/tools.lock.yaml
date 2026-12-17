@@ -13,9 +13,8 @@ studio_runtime:
 image_generation:
   role: visual-designer
   tool: image_generate
-  provider: openai-codex
-  plugin_version: "1.0.0"
-  source: https://github.com/NousResearch/hermes-agent/tree/a6d60eda2aa6d0bf59189a79647ca8e35600a141/plugins/image_gen/openai-codex
+  toolset: image_gen
+  provider_selection: profile
 # tree_sha256 hashes sorted records: relative path, NUL, file SHA-256, LF.
 skills:
   frontend-design:
@@ -37,14 +36,15 @@ skills:
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: a1f347674e312dfd2999f1817c2fa2f4a80b90408e373579f25b4df971084102
+      SKILL.md: 9de400b78cc83c14c6cbd0321df79108f9ee6c16e60924519f38f6c18246452c
   asset-production:
     role: visual-designer
     activation: kanban-skill
     source: profiles/visual-designer/skills/asset-production
     files:
-      SKILL.md: de9a422d11b4317d42a5c7fc420132ea0c9a84678696c62430345cde97d1470a
+      SKILL.md: 690b4b13476e28ba84fc693b90fc6dddc3bc5d1058877411288c03ada9b239e2
       MATERIAL_STUDY.md: 89a4cb0f476dee81f276534e5ec724f45d76b2221189f229770934e2a1ab82f3
+      IMAGE_SERIES.md: 33efe9a471d88e9b160ca07456ce51a67bb5d01b667bdc4520365e70cfa87395
   hallmark-hermes:
     role: design-director
     activation: kanban-skill
@@ -258,11 +258,11 @@ skills:
     source: profiles/design-director/skills/motion-art-direction
     files:
       SKILL.md: 5ca0a8c0bd89306c510577febdb38248318f99f3b69f0e92301dfee949b90e78
-      CONCEPT_REVIEW.md: 2d5391220704e6320f9a9bc72713e8a25af6418de9fdc67c77ddeb09722a6c78
-      INTERACTIVE.md: feb3e49f0de15745dfd9ec5edd51e0089f73546ca9447f1f41b17000a46b59fe
-      REFERENCE_RESEARCH.md: 8fd4aad4b7e562f91b93c8b271ef80d5a7a6ff7d71680985b0893e3b26160c28
-      DECISIONS.md: 2fa68d51bf10b76866501e0e6d8c99bde3ac78ef3c3c0f64706ae3a9db9738f1
-      decision-gate.mjs: a289a50a712bddcf4f97a2038d5a8ed08d05b582bbde2ea8340c7a23252fa5e0
+      CONCEPT_REVIEW.md: 00259ff3c0529e56f6626de43adfb4d63ad18d6e5382b19d0a2c40643c0f7ada
+      INTERACTIVE.md: 8192948eadda762ab20894779fa23c05b03d4bbc9a3274ca10f2cffde9673994
+      REFERENCE_RESEARCH.md: 478db2c95eea5ac48d9bb6337c452e1ead0b24b88b4ec53534526fd246b41674
+      DECISIONS.md: 2143fbed72d735353cdec5e6f72777590131d94cf0ee006750a9a720ca0f0285
+      decision-gate.mjs: 2e4ed4fa556c286f3f5b45672ad828e59afb15735f312b46fd708e486cad4573
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill
@@ -284,6 +284,14 @@ skills:
       SKILL.md: 01ffc1331074b94696e80b1cfa23e0b52c731ca0d2f7702af8099b020aa3b64d
       LICENSE: 51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90
 mcp:
+  figma:
+    roles: [design-director, frontend-engineer]
+    activation: account-required
+    transport: stdio
+    source: https://github.com/GLips/Figma-Context-MCP
+    npm_package: figma-developer-mcp
+    version: "0.13.2"
+    lockfile: profiles/design-director/integrations/mcp/figma/package-lock.json
   horizonx:
     role: design-director
     activation: account-required

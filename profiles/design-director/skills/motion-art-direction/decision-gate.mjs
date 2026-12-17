@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
+import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const siteDecisions = ['theme', 'typography', 'composition', 'icons', 'controls', 'navigation', 'motion', 'assets'];
 const storeDecisions = ['catalog', 'product', 'cart'];
 const stages = ['brief', 'concept', 'production'];
+const sourceKinds = new Set(['prompt', 'code', 'figma', 'asset']);
+const codeExtensions = new Set(['.html', '.htm', '.css', '.scss', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.vue', '.svelte']);
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const hasText = value => typeof value === 'string' && value.trim().length > 0;
@@ -23,6 +25,178 @@ function digest(value) {
 
 function hasEvidence(evidence, revision) {
   return isRecord(evidence) && evidence.revision === revision && hasText(evidence.ref);
+}
+
+function needsLocalPreview(candidate, requireMotionSites = true) {
+  const catalogues = requireMotionSites ? catalogueChannels : coreCatalogueChannels;
+  return [candidate?.source, candidate?.preview].some(value => {
+    if (!isWebUrl(value)) return false;
+    const host = new URL(value).hostname;
+    return Object.keys(catalogues).some(domain => host === domain || host.endsWith(`.${domain}`));
+  });
+}
+
+function isMedia(buffer) {
+  return buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) ||
+    buffer.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')) ||
+    (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') ||
+    /^GIF8[79]a$/.test(buffer.toString('ascii', 0, 6)) ||
+    buffer.toString('ascii', 4, 8) === 'ftyp' ||
+    buffer.subarray(0, 4).equals(Buffer.from('1a45dfa3', 'hex'));
+}
+
+function checkFigmaReadback(file, bytes) {
+  if (!isWebUrl(file.designUrl)) return false;
+  const url = new URL(file.designUrl);
+  const [, type, key] = url.pathname.split('/');
+  const nodeId = url.searchParams.get('node-id')?.replaceAll('-', ':');
+  if (url.protocol !== 'https:' || !['figma.com', 'www.figma.com'].includes(url.hostname) ||
+      !['design', 'file'].includes(type) || !key || !nodeId) return false;
+  const readback = JSON.parse(bytes.toString('utf8'));
+  return readback?.fileKey === key && readback.nodeId === nodeId && hasText(readback.ref) &&
+    Array.isArray(readback.layers) && readback.layers.length > 0 && readback.layers.every(hasText);
+}
+
+function matchesReferenceKind(kind, file, head, size) {
+  if (kind === 'preview') return isMedia(head);
+  if (!kind || kind === 'asset') return true;
+  if (isMedia(head)) return false;
+  const extension = extname(file.path).toLowerCase();
+  const zip = head.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'));
+  const plainText = !zip && !head.includes(0) && hasText(head.toString('utf8'));
+  if (kind === 'prompt') {
+    return ['.txt', '.md'].includes(extension) && plainText && !/^\s*<(?:!doctype\s+html|html\b)/i.test(head.toString('utf8'));
+  }
+  if (kind === 'code') {
+    return extension === '.zip' ? zip : codeExtensions.has(extension) && plainText;
+  }
+  if (kind === 'figma') {
+    if (extension === '.fig' && !file.designUrl) return zip || head.toString('ascii', 0, 8) === 'fig-kiwi';
+    return extension === '.json' && head.length === size && checkFigmaReadback(file, head);
+  }
+  return false;
+}
+
+function verifyReferenceFile(file, directory, kind) {
+  if (!directory || !hasText(file?.path) || /[\r\n]/.test(file.path) || !isDigest(file.sha256)) return false;
+  let descriptor;
+  try {
+    const root = realpathSync(directory);
+    const path = realpathSync(resolve(root, file.path));
+    const location = relative(root, path);
+    if (!location || isAbsolute(location) || location === '..' || location.startsWith(`..${sep}`)) return false;
+    descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = fstatSync(descriptor);
+    if (!stat.isFile() || !stat.size) return false;
+    const hash = createHash('sha256');
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    let length = readSync(descriptor, buffer, 0, buffer.length, null);
+    if (!matchesReferenceKind(kind, file, buffer.subarray(0, length), stat.size)) return false;
+    let bytes = 0;
+    while (length > 0) {
+      hash.update(buffer.subarray(0, length));
+      bytes += length;
+      length = readSync(descriptor, buffer, 0, buffer.length, null);
+    }
+    return bytes === stat.size && hash.digest('hex') === file.sha256;
+  } catch {
+    return false;
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor);
+  }
+}
+
+function checkSavedPreviews(decision, directory, problems, requireMotionSites = true) {
+  for (const candidate of Array.isArray(decision.candidates) ? decision.candidates : []) {
+    if ((needsLocalPreview(candidate, requireMotionSites) || candidate?.capture) &&
+        !verifyReferenceFile(candidate?.capture, directory, 'preview')) {
+      problems.push(`${decision.id}: ${candidate?.id} needs a saved preview media file and matching SHA-256 inside the brief directory`);
+    }
+  }
+}
+
+function selectedSource(decision) {
+  if (decision.status === 'specified') return decision.useMode === 'adapt' ? decision.choice : undefined;
+  if (!['accepted', 'delegated', 'fallback'].includes(decision.status) || !Array.isArray(decision.candidates)) return;
+  const choice = decision.candidates.find(candidate => candidate?.id === decision.choice);
+  return choice?.useMode === 'adapt' ? choice.source : undefined;
+}
+
+function checkReferenceFiles(plan, stage, directory, problems) {
+  const requireMotionSites = stage === 'brief';
+  let requiresArtifacts = false;
+  for (const decision of plan.decisions.filter(isRecord)) {
+    if (!['retained', 'not_applicable'].includes(decision.status)) {
+      checkSavedPreviews(decision, directory, problems, requireMotionSites);
+      if (Array.isArray(decision.candidates) &&
+          decision.candidates.some(candidate => needsLocalPreview(candidate, requireMotionSites))) {
+        requiresArtifacts = true;
+      }
+    }
+    const source = selectedSource(decision);
+    if (!hasText(source)) continue;
+    requiresArtifacts = true;
+    const kind = decision.artifactKind;
+    if ((stage === 'brief' || kind !== undefined) && !sourceKinds.has(kind)) {
+      problems.push(`${decision.id}: choose the source format (prompt, code, figma or asset) before adaptation`);
+      continue;
+    }
+    if (stage === 'brief') continue;
+    const file = plan.referenceFiles?.[decision.id];
+    if (file?.source !== source || !hasText(file.rights) || !hasEvidence(file.approval, plan.revision)) {
+      problems.push(`${decision.id}: record the acquired source, its usage terms and current approval before adaptation`);
+    } else if (kind && file.kind !== kind) {
+      problems.push(`${decision.id}: the acquired source must match the chosen format (${kind})`);
+    } else if (!verifyReferenceFile(file, directory, kind)) {
+      problems.push(`${decision.id}: source file or SHA-256 could not be verified for the chosen format inside the brief directory`);
+    }
+  }
+  if (requiresArtifacts && plan.referenceArtifacts !== true) {
+    problems.push('referenceArtifacts: set true to bind catalogue previews and acquired sources to this brief');
+  }
+}
+
+function checkVisualIntent(plan, problems, requireSubject) {
+  const intent = plan.visualIntent;
+  if (!isRecord(intent) || !['visual', 'interaction', 'balanced'].includes(intent.priority) ||
+      ![intent.notice, intent.action, intent.outcome].every(hasText)) {
+    problems.push('visualIntent: record priority, first impression, essential action and demo outcome');
+    return;
+  }
+  if (requireSubject && intent.priority === 'visual') {
+    const subject = intent.subject;
+    const confirmed = plan.mode === 'autonomous' ?
+      hasText(subject?.assessmentRef) : hasEvidence(subject?.response, plan.revision);
+    if (!isRecord(subject) || ![subject.description, subject.desktop, subject.mobile].every(hasText) ||
+        subject.desktop === subject.mobile || !confirmed) {
+      problems.push('visualIntent: show the subject on desktop and mobile and record the owner response');
+    }
+  }
+  if (!Array.isArray(intent.references) || !intent.references.every(reference =>
+    isRecord(reference) && [reference.source, reference.evidence].every(hasText) &&
+    Array.isArray(reference.checks) && reference.checks.length > 0 &&
+    reference.checks.every(check => isRecord(check) && [check.state, check.expected].every(hasText)))) {
+    problems.push('visualIntent: each reference needs preview evidence and observable state checks');
+  }
+}
+
+function checkImageSeries(series, problems) {
+  const states = series?.states;
+  if (!Array.isArray(states) || states.length < 2 ||
+      !states.every(state => isRecord(state) && [state.id, state.change].every(hasText)) ||
+      new Set(states.map(state => state.id.trim())).size !== states.length) {
+    problems.push('imageSeries: name distinct states and the visible change in each');
+  }
+  const fixed = series?.fixed;
+  if (![fixed?.camera, fixed?.lighting, fixed?.framing].every(hasText)) {
+    problems.push('imageSeries: record the fixed camera, lighting and framing');
+  }
+  const route = series?.route;
+  if (!['existing', 'generate', 'local', 'search'].includes(route?.kind) || !hasText(route.ref) ||
+      (route.kind === 'generate' && Object.hasOwn(route, 'provider') && !hasText(route.provider)) ||
+      (route.kind === 'search' && !hasText(route.onMiss))) {
+    problems.push('imageSeries: record a source or production route for the complete series');
+  }
 }
 
 function checkCandidates(id, candidates, floor, problems) {
@@ -59,12 +233,21 @@ const fullCoverage = ['21st.dev/template', '21st.dev/theme', '21st.dev/component
   'horizonx.so/library', 'horizonx.so/tools', 'behance.net/gallery', 'motionsites.ai'];
 
 function checkResearchScope(plan, problems) {
-  if (!['full', 'focused'].includes(plan.researchScope)) {
-    problems.push('researchScope: use full or focused');
+  if (plan.researchScope === 'reuse') {
+    const composition = plan.decisions.find(decision => decision?.id === 'composition');
+    if (!hasText(plan.baseline?.ref) || !isDigest(plan.baseline?.comparisonDigest) ||
+        composition?.status !== 'retained' || composition.previousChoiceRef !== plan.baseline.ref) {
+      problems.push('research: reuse needs the approved composition and comparison digest from the baseline');
+    }
+    if (plan.decisions.some(decision => !['retained', 'specified', 'not_applicable'].includes(decision?.status))) {
+      problems.push('research: reuse cannot contain an open visual comparison');
+    }
+  } else if (!['full', 'focused'].includes(plan.researchScope)) {
+    problems.push('researchScope: use full, focused or reuse');
   }
   const main = plan.decisions.find(decision => decision?.id === plan.mainDecision);
   if (!main || !hasText(main.id)
-    || ['not_applicable', 'retained'].includes(main.status)) {
+    || main.status === 'not_applicable' || (main.status === 'retained' && plan.researchScope !== 'reuse')) {
     problems.push('mainDecision: name the active direction or focused design question');
   }
 }
@@ -98,17 +281,19 @@ function catalogueSearches(decision, plan, problems) {
   return entries;
 }
 
-function checkCoverage(plan, problems, presented = []) {
+function checkCoverage(plan, problems, presented = [], requireMotionSites = true) {
+  if (plan.researchScope === 'reuse') return;
   const decisions = plan.decisions;
   const searches = decisions.flatMap(decision => {
-    if (!isRecord(decision) || ['retained', 'not_applicable'].includes(decision.status)) return [];
+    if (!isRecord(decision) || ['specified', 'retained', 'not_applicable'].includes(decision.status)) return [];
     const entries = catalogueSearches(decision, plan, problems);
     if (!entries.length && (decision.id === plan.mainDecision || decision.status !== 'open' || presented.includes(decision.id))) {
       problems.push(`${decision.id}: record a verified catalogue search`);
     }
     return entries;
   });
-  const required = plan.researchScope === 'full' ? fullCoverage : Object.keys(coreCatalogueChannels);
+  const focusedSources = requireMotionSites ? catalogueChannels : coreCatalogueChannels;
+  const required = plan.researchScope === 'full' ? fullCoverage : Object.keys(focusedSources);
   for (const channel of required) {
     if (!searches.some(search => channel.includes('/') ?
       channel === `${search.source}/${search.channel}` : channel === search.source)) {
@@ -117,7 +302,7 @@ function checkCoverage(plan, problems, presented = []) {
   }
   if (plan.researchScope === 'full') {
     const behanceDecisions = decisions.filter(decision => isRecord(decision) &&
-      !['retained', 'not_applicable'].includes(decision.status) &&
+      !['specified', 'retained', 'not_applicable'].includes(decision.status) &&
       ['theme', 'assets', 'typography', 'composition', 'motion', 'controls', 'product', 'site-template'].includes(decision.id));
     const querySet = group => new Set(behanceDecisions.filter(decision => group.includes(decision.id))
       .flatMap(decision => Array.isArray(decision.searches) ? decision.searches : [])
@@ -188,9 +373,15 @@ function checkDecision(decision, plan, strict, problems) {
     return;
   }
   if (strict && status === 'retained') {
-    if (plan.researchScope !== 'focused' || !hasEvidence(response, plan.revision) ||
+    if (!['focused', 'reuse'].includes(plan.researchScope) || !hasEvidence(response, plan.revision) ||
       !hasText(decision.previousChoiceRef) || !hasText(choice)) {
       problems.push(`${id}: retained decisions need the unchanged choice and both owner references in a focused brief`);
+    }
+    return;
+  }
+  if (status === 'specified') {
+    if (![choice, decision.observation].every(hasText) || !hasEvidence(response, plan.revision)) {
+      problems.push(`${id}: owner-specified choices need the exact choice, observed use and current owner reference`);
     }
     return;
   }
@@ -263,12 +454,18 @@ function checkContext(plan, { board, root, round, revision, scope }) {
   return problems;
 }
 
-export function validateDecisions(plan, { stage, board, root, round, revision, scope, comparisonDigest, comparisonChoice }) {
+export function validateDecisions(plan, { stage, board, root, round, revision, scope, comparisonDigest, comparisonChoice, directory }) {
   if (!stages.includes(stage)) throw new Error('stage must be brief, concept or production');
   const problems = checkContext(plan, { board, root, round, revision, scope });
   const required = new Set([...siteDecisions, ...(scope === 'storefront' ? storeDecisions : [])]);
   const strict = stage !== 'production' || Object.hasOwn(plan, 'researchScope');
   if (strict) checkResearchScope(plan, problems);
+  if (stage === 'brief' || Object.hasOwn(plan, 'visualIntent') || plan.researchScope === 'reuse') {
+    checkVisualIntent(plan, problems, true);
+  }
+  if (Object.hasOwn(plan.visualIntent ?? {}, 'imageSeries')) {
+    checkImageSeries(plan.visualIntent.imageSeries, problems);
+  }
   const seen = new Set();
   for (const decision of plan.decisions) {
     if (!isRecord(decision) || !hasText(decision.id)) {
@@ -280,11 +477,12 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
     required.delete(decision.id);
     checkDecision(decision, plan, strict, problems);
   }
-  if (strict) checkCoverage(plan, problems);
+  if (strict) checkCoverage(plan, problems, [], stage === 'brief');
   for (const missing of required) problems.push(`${missing}: missing decision`);
   if (strict && plan.mode === 'interactive') checkRepeatedComparisons(plan.decisions, problems);
+  if (stage === 'brief' || plan.referenceArtifacts === true) checkReferenceFiles(plan, stage, directory, problems);
 
-  const { briefApproval, conceptApproval, ...brief } = plan;
+  const { briefApproval, conceptApproval, referenceFiles, ...brief } = plan;
   const decisionsDigest = digest(brief);
   if (stage !== 'brief' && (!hasEvidence(briefApproval, revision) || briefApproval.decisionsDigest !== decisionsDigest)) {
     problems.push('brief approval: current revision and decision digest must match');
@@ -311,10 +509,11 @@ function renderQuestion({ id, question, candidates, recommendation, shortlistRea
   for (const candidate of candidates) {
     const source = isWebUrl(candidate.source) ? `[Источник](<${candidate.source}>)` : candidate.source;
     const line = describeCandidate(id, candidate);
-    if (isWebUrl(candidate.preview)) {
-      message.push(`- ${line} [Предпросмотр](<${candidate.preview}>) · ${source}`);
+    if (candidate.capture || !isWebUrl(candidate.preview)) {
+      const online = isWebUrl(candidate.preview) ? ` · [Предпросмотр](<${candidate.preview}>)` : '';
+      message.push(`- ${line} ${source}${online}\n\nMEDIA:${resolve(directory, candidate.capture?.path ?? candidate.preview)}`);
     } else {
-      message.push(`- ${line} ${source}\n\nMEDIA:${resolve(directory, candidate.preview)}`);
+      message.push(`- ${line} [Предпросмотр](<${candidate.preview}>) · ${source}`);
     }
   }
   if (hasText(shortlistReason)) message.push(`Почему подборка короче. ${shortlistReason}`);
@@ -346,6 +545,7 @@ export function prepareInterview(plan, context, decisionIds, directory) {
     throw new Error('interview needs one to three distinct decision IDs');
   }
   const decisions = [];
+  checkVisualIntent(plan, problems, decisionIds.some(id => ['composition', 'motion', 'controls', 'typography'].includes(id)));
   const coversMain = decisionIds.includes(plan.mainDecision);
   for (const id of decisionIds) {
     const matches = plan.decisions.filter(decision => decision?.id === id);
@@ -360,12 +560,13 @@ export function prepareInterview(plan, context, decisionIds, directory) {
       problems.push(`${id}: record a verified catalogue search before presenting the options`);
     }
     checkComparison(decision, plan, problems);
+    checkSavedPreviews(decision, directory, problems);
   }
   checkResearchScope(plan, problems);
   if (coversMain) checkCoverage(plan, problems, decisionIds);
   if (problems.length) return { ok: false, stage: 'interview', problems };
   const fitsPanel = decisions.every(decision => decision.candidates.length <= 3 &&
-    decision.candidates.every(candidate => isWebUrl(candidate.preview)));
+    decision.candidates.every(candidate => !candidate.capture && isWebUrl(candidate.preview)));
   const questions = fitsPanel ? decisions.map(decision => panelQuestion(decision, context)) : [];
   const blocks = decisions.map(decision => renderQuestion(decision, directory));
   blocks.push('Ответь в чате названием варианта по каждому вопросу или напиши, что нужно подобрать заново.');
@@ -379,8 +580,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const plan = JSON.parse(readFileSync(path, 'utf8'));
     const context = { board, root, round: Number(round), revision, scope };
     const [comparisonDigest, comparisonChoice] = args;
-    const result = stage === 'interview' ? prepareInterview(plan, context, args, dirname(resolve(path))) :
-      validateDecisions(plan, { ...context, stage, comparisonDigest, comparisonChoice });
+    const directory = dirname(resolve(path));
+    const result = stage === 'interview' ? prepareInterview(plan, context, args, directory) :
+      validateDecisions(plan, { ...context, stage, comparisonDigest, comparisonChoice, directory });
     console.log(JSON.stringify(result, null, 2));
     if (!result.ok) process.exitCode = 1;
   } catch (error) {
