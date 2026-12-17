@@ -637,3 +637,32 @@ test('a secondary motion question needs six previews before it can be shown', ()
   motion.candidates.pop();
   assert.ok(display().problems.includes('motion: show at least 6 candidate(s)'));
 });
+
+test('main and secondary comparisons show all candidates above six', () => {
+  const value = plan();
+  for (const id of ['composition', 'motion']) {
+    const item = value.decisions.find(decision => decision.id === id);
+    for (const option of ['g', 'h', 'i']) {
+      item.candidates.push({
+        ...item.candidates[0],
+        id: option,
+        label: `Вариант ${option} для ${id}`,
+        source: `https://example.test/${id}/${option}`,
+        preview: `previews/${id}-${option}.png`,
+      });
+    }
+    item.choice = 'i';
+    item.status = 'open';
+    const display = prepareInterview(value, context, [id], '/tmp');
+    assert.equal(display.ok, true, display.problems.join('\n'));
+    assert.deepEqual(display.questions, []);
+    for (const candidate of item.candidates) {
+      assert.ok(display.message.includes(candidate.label));
+      assert.ok(display.message.includes(candidate.preview));
+    }
+    item.status = 'accepted';
+    item.delivery.comparisonDigest = display.comparisons[id];
+  }
+  const result = check(value);
+  assert.equal(result.ok, true, result.problems.join('\n'));
+});

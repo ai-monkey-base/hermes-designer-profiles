@@ -344,9 +344,6 @@ function checkComparison(decision, plan, problems) {
   const { id, candidates } = decision;
   const ids = checkCandidates(id, candidates, candidateFloor(decision, problems), problems);
   if (!ids || ids.size !== candidates.length) return;
-  if (candidates.length > (id === plan.mainDecision ? 7 : 6)) {
-    problems.push(`${id}: split the comparison into focused questions`);
-  }
   for (const candidate of candidates) {
     if (!hasText(candidate.label)) problems.push(`${id}: ${candidate.id} needs a label`);
     if (!isWebUrl(candidate.source) && candidate.useMode !== 'local') {
