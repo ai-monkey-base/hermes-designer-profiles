@@ -16,5 +16,10 @@ mcp_servers:
         - list_backgrounds
         - list_templates
         - get_prompt
+        - my_account
+        - get_template_links
+        - list_projects
+        - create_project
+        - read_site
       prompts: false
       resources: false

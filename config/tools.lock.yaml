@@ -259,10 +259,10 @@ skills:
     files:
       SKILL.md: 5ca0a8c0bd89306c510577febdb38248318f99f3b69f0e92301dfee949b90e78
       CONCEPT_REVIEW.md: 00259ff3c0529e56f6626de43adfb4d63ad18d6e5382b19d0a2c40643c0f7ada
-      INTERACTIVE.md: 8192948eadda762ab20894779fa23c05b03d4bbc9a3274ca10f2cffde9673994
-      REFERENCE_RESEARCH.md: 478db2c95eea5ac48d9bb6337c452e1ead0b24b88b4ec53534526fd246b41674
+      INTERACTIVE.md: 9e348812c234391b31ad2a735d025b04b94a1d2bb051151cddc7fab5cc35fd22
+      REFERENCE_RESEARCH.md: 3ccd9890a237c00352c282c2a879268dd4ee3e6aa47decdcb8020feb65b05b60
       DECISIONS.md: 2143fbed72d735353cdec5e6f72777590131d94cf0ee006750a9a720ca0f0285
-      decision-gate.mjs: 2e4ed4fa556c286f3f5b45672ad828e59afb15735f312b46fd708e486cad4573
+      decision-gate.mjs: 2f25d3b8fd8d24d247347ab288d4d7b889257fa38344037784ba2711dc828a6f
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill

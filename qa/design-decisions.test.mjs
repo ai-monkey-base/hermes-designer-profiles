@@ -218,6 +218,52 @@ test('a ready-made source enters the comparison and a new pick invalidates the o
   assert.match(run('brief').problems.join('\n'), /usage terms/);
 });
 
+test('a fitting ready-made site is offered as a whole site before a subject mock', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-ready-site-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  delete value.visualIntent.subject;
+  const item = value.decisions.find(decision => decision.id === 'composition');
+  item.status = 'open';
+  const candidate = item.candidates[0];
+  Object.assign(candidate, {
+    label: 'Stone Mill Matcha',
+    source: 'https://motionsites.ai/design/stone-mill-matcha',
+    format: 'Готовый HTML через MotionSites Studio',
+    useMode: 'adapt',
+    capture: writeArtifact(directory, 'stone-mill-matcha.png', tinyPng),
+    readySite: { fit: 'Японская витрина чая', changes: 'Заменить бренд и оставить каталог без оплаты' },
+  });
+  const present = () => prepareInterview(value, context, [item.id], directory);
+  const interview = present();
+  assert.equal(interview.ok, true, interview.problems.join('\n'));
+  assert.match(interview.message, /Stone Mill Matcha/);
+  assert.match(interview.message, /Скачать и использовать целиком/);
+  assert.match(interview.message, /Скачать и доработать.*Заменить бренд и оставить каталог без оплаты/);
+  value.visualIntent.subject = structuredClone(visualIntent.subject);
+  value.referenceArtifacts = true;
+  Object.assign(item, { status: 'accepted', choice: candidate.id, artifactKind: 'prompt',
+    delivery: { ...evidence, ref: 'Desktop:show-ready-site', comparisonDigest: interview.comparisons[item.id] } });
+  assert.match(check(value, 'brief', { ...context, directory }).problems.join('\n'), /requires the original code/);
+  item.artifactKind = 'code';
+  const brief = check(value, 'brief', { ...context, directory });
+  assert.equal(brief.ok, true, brief.problems.join('\n'));
+  value.briefApproval = { ...evidence, decisionsDigest: brief.decisionsDigest };
+  assert.match(check(value, 'concept', { ...context, directory }).problems.join('\n'), /acquired source/);
+  value.referenceFiles = { composition: {
+    ...writeArtifact(directory, 'stone-mill-matcha.html', Buffer.from('<!doctype html><main>Fixture site</main>')),
+    source: candidate.source, kind: 'code', rights: 'Local test fixture', approval: evidence,
+  } };
+  assert.equal(check(value, 'concept', { ...context, directory }).ok, true);
+
+  item.status = 'open';
+  delete value.visualIntent.subject;
+  candidate.useMode = 'reference';
+  assert.match(present().problems.join('\n'), /offer a ready-made site as an adaptable source/);
+  delete candidate.readySite;
+  assert.match(present().problems.join('\n'), /show the subject on desktop and mobile/);
+});
+
 test('adaptation verifies the chosen format instead of treating a preview as the source', t => {
   const directory = mkdtempSync(join(tmpdir(), 'studio-artifact-kind-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

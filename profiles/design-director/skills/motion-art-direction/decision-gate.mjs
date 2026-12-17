@@ -137,6 +137,13 @@ function checkReferenceFiles(plan, stage, directory, problems) {
     if (!hasText(source)) continue;
     requiresArtifacts = true;
     const kind = decision.artifactKind;
+    const chosen = Array.isArray(decision.candidates)
+      ? decision.candidates.find(candidate => candidate?.id === decision.choice)
+      : undefined;
+    if (chosen?.readySite && kind !== 'code') {
+      problems.push(`${decision.id}: a chosen ready-made site requires the original code`);
+      continue;
+    }
     if ((stage === 'brief' || kind !== undefined) && !sourceKinds.has(kind)) {
       problems.push(`${decision.id}: choose the source format (prompt, code, figma or asset) before adaptation`);
       continue;
@@ -351,6 +358,10 @@ function checkComparison(decision, plan, problems) {
     if (!hasText(candidate.format) || !hasText(candidate.rights)) {
       problems.push(`${id}: ${candidate.id} needs format and availability or usage terms`);
     }
+    if (Object.hasOwn(candidate, 'readySite') && (candidate.useMode !== 'adapt' ||
+      ![candidate.readySite?.fit, candidate.readySite?.changes].every(hasText))) {
+      problems.push(`${id}: ${candidate.id} must offer a ready-made site as an adaptable source with its fit and changes`);
+    }
     if (id === 'motion' && ![candidate.action, candidate.result].every(hasText)) {
       problems.push(`${id}: ${candidate.id} needs a verified action and visible result`);
     }
@@ -500,7 +511,10 @@ const isWebUrl = value => /^https?:\/\/[^\s<>]+$/i.test(value) && URL.canParse(v
 
 function describeCandidate(id, candidate) {
   const action = id === 'motion' ? `${candidate.action} → ${candidate.result}. ` : '';
-  return `${candidateLabel(candidate)}. ${action}${candidate.observation} В проекте — ${candidate.use}. Формат — ${candidate.format}. Доступ — ${candidate.rights}.`;
+  const readySite = candidate.readySite
+    ? ` Готовый сайт. Подходит по брифу — ${candidate.readySite.fit}. Скачать и использовать целиком, если устраивает текущая версия. Скачать и доработать — ${candidate.readySite.changes}.`
+    : '';
+  return `${candidateLabel(candidate)}. ${action}${candidate.observation} В проекте — ${candidate.use}. Формат — ${candidate.format}. Доступ — ${candidate.rights}.${readySite}`;
 }
 
 function renderQuestion({ id, question, candidates, recommendation, shortlistReason }, directory) {
@@ -545,7 +559,6 @@ export function prepareInterview(plan, context, decisionIds, directory) {
     throw new Error('interview needs one to three distinct decision IDs');
   }
   const decisions = [];
-  checkVisualIntent(plan, problems, decisionIds.some(id => ['composition', 'motion', 'controls', 'typography'].includes(id)));
   const coversMain = decisionIds.includes(plan.mainDecision);
   for (const id of decisionIds) {
     const matches = plan.decisions.filter(decision => decision?.id === id);
@@ -562,6 +575,11 @@ export function prepareInterview(plan, context, decisionIds, directory) {
     checkComparison(decision, plan, problems);
     checkSavedPreviews(decision, directory, problems);
   }
+  const requiresSubject = decisions.some(({ id, candidates }) => {
+    if (id === 'composition') return !Array.isArray(candidates) || !candidates.some(candidate => candidate?.readySite);
+    return ['motion', 'controls', 'typography'].includes(id);
+  });
+  checkVisualIntent(plan, problems, requiresSubject);
   checkResearchScope(plan, problems);
   if (coversMain) checkCoverage(plan, problems, decisionIds);
   if (problems.length) return { ok: false, stage: 'interview', problems };
