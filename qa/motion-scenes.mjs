@@ -331,15 +331,37 @@ export function parseJourneySpec(bytes) {
   assert.ok(Array.isArray(journeys) && journeys.length, 'Journey spec requires a nonempty journeys array');
   const seen = new Set();
   for (const journey of journeys) {
-    const { id, path = '/', before, steps, captureBefore = false } = journey;
+    const { id, path = '/', before, steps, captureBefore = false, styleBaseline } = journey;
     assert.ok(typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(id) && !seen.has(id), 'Each journey needs a unique short ID');
     assert.ok(typeof captureBefore === 'boolean', `${id}: captureBefore must be a boolean`);
     assert.ok(sitePath(path) && validCheck(before) && Array.isArray(steps) && (steps.length || captureBefore) &&
       steps.every(step => ['click', 'press'].includes(step?.action?.type) && validAction(step.action) && validCheck(step.expect)),
     `${id}: declare a same-site path, initial state and click/press steps or captureBefore`);
+    const validStyles = value => value && typeof value === 'object' && !Array.isArray(value) &&
+      Object.keys(value).length && Object.entries(value).every(([role, selector]) =>
+        /^[a-z][a-z0-9-]*$/.test(role) && nonempty(selector));
+    if (styleBaseline !== undefined) assert.ok(validStyles(styleBaseline), `${id}: invalid styleBaseline`);
+    for (const { styleMatches } of steps) {
+      if (styleMatches === undefined) continue;
+      assert.ok(validStyles(styleMatches) && styleBaseline &&
+        Object.keys(styleMatches).every(role => Object.hasOwn(styleBaseline, role)),
+      `${id}: styleMatches must refer to roles in styleBaseline`);
+    }
     seen.add(id);
   }
   return journeys;
+}
+
+const formStyleProperties = ['fontFamily', 'fontSize', 'fontWeight', 'color', 'backgroundColor', 'borderRadius'];
+
+async function readFormStyles(page, selector) {
+  const styles = await page.locator(selector).evaluateAll((elements, properties) => elements.map(element => {
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
+    const computed = getComputedStyle(element);
+    return Object.fromEntries(properties.map(property => [property, computed[property]]));
+  }), formStyleProperties);
+  assert.ok(styles.length && styles.every(Boolean), `Style selector must match visible elements: ${selector}`);
+  return styles;
 }
 
 export async function inspectJourneys(browser, result, output, journeys, viewports) {
@@ -348,7 +370,7 @@ export async function inspectJourneys(browser, result, output, journeys, viewpor
     const hasTouch = ['tablet', 'mobile', 'narrow'].includes(viewport);
     const journeysEvidence = [];
     const check = { viewport, width, height, status: 'PASS', journeys: journeysEvidence };
-    for (const { id, path = '/', before, steps, captureBefore } of journeys) {
+    for (const { id, path = '/', before, steps, captureBefore, styleBaseline } of journeys) {
       for (const mode of ['no-preference', 'reduce']) {
         const context = await browser.newContext({ viewport: { width, height }, hasTouch, reducedMotion: mode, serviceWorkers: 'block' });
         const errors = [];
@@ -360,6 +382,12 @@ export async function inspectJourneys(browser, result, output, journeys, viewpor
           assert.ok(response?.ok(), `Could not open ${path}`);
           await page.evaluate(() => document.fonts.ready);
           await waitForState(page, before, 'Initial state was never visible');
+          const originalStyles = new Map();
+          for (const [role, selector] of Object.entries(styleBaseline ?? {})) {
+            const [style, extra] = await readFormStyles(page, selector);
+            assert.ok(!extra, `Style baseline ${role} must identify exactly one original element`);
+            originalStyles.set(role, style);
+          }
           if (captureBefore) {
             const frame = `journey-${id}-${viewport}-${mode}-before`;
             const file = join(output, `${frame}.png`);
@@ -368,16 +396,23 @@ export async function inspectJourneys(browser, result, output, journeys, viewpor
             result.screenshots[frame] = file;
             evidence.before = { frame, audit: await auditReviewState(page, frame) };
           }
-          for (const [index, { action, expect }] of steps.entries()) {
+          for (const [index, { action, expect, styleMatches }] of steps.entries()) {
             assert.ok(!await page.evaluate(hasState, expect), 'Expected state was present before the action');
             const input = await trigger(page, action, hasTouch);
+            if (styleMatches) await page.mouse.move(0, 0);
             await waitForState(page, expect, 'Expected state was never visible after the action');
             const frame = `journey-${id}-${viewport}-${mode}-${index + 1}`;
+            for (const [role, selector] of Object.entries(styleMatches ?? {})) {
+              for (const actual of await readFormStyles(page, selector)) {
+                assert.deepEqual(actual, originalStyles.get(role), `${frame}: ${role} style differs from the original`);
+              }
+            }
             const file = join(output, `${frame}.png`);
             await page.screenshot({ path: file, animations: 'disabled' });
             assert.ok(await page.evaluate(hasState, expect), 'Expected state ended before the screenshot completed');
             result.screenshots[frame] = file;
-            evidence.steps.push({ input, frame, audit: await auditReviewState(page, frame) });
+            evidence.steps.push({ input, frame, audit: await auditReviewState(page, frame),
+              ...(styleMatches && { styleMatches: Object.keys(styleMatches) }) });
           }
           assert.deepEqual(errors, [], 'Browser errors or unexpected network requests');
         } catch (error) {

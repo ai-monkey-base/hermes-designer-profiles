@@ -81,6 +81,8 @@
 
 При смене сценария в новой или сохранённой композиции задай `visualIntent.reviewState` с ID браузерного сценария, например `signup`. Для QA используй тот же ID в `journey-spec`. В допуск входят кадры desktop и mobile после одного и того же шага с именами из манифеста `journey-<id>-<viewport>-<motion>-<шаг>.png`. Для правки только текста контрола укажи `controls.impact: copy`.
 
+Для изменённого сценария в сохранённой композиции запиши в `visualIntent.styleRoles` имена переиспользуемых визуальных ролей, например `["heading", "primary", "field", "back"]`. В `DESIGN.md` назови конкретные примитивы или классы исходной формы. В `compositionPreview.qa` приложи `{path, sha256}` копии опубликованного `qa.json` в каталоге брифа. Валидатор сверяет SHA сборки, reviewed-кадры и покрытие ролей в указанном браузерном сценарии на desktop и mobile.
+
 После раннего ревью добавь `compositionPreview: {build_sha256, desktop, mobile, probeTask, review}`. `desktop` и `mobile` содержат отдельные PNG как `{path, sha256}` в каталоге брифа. Копии кадров должны побайтно совпасть с манифестом. Из независимой карточки критика возьми `review: {task, variant, decisionsDigest, build_sha256, verdict, frames, observations}`. `frames` содержит SHA desktop и mobile, `observations` — `composition`, `typography`, `visual`, `mobile`, `references` и `preservation` для сохранённой композиции. Сверь карточки производителя и критика через Kanban. `preview` и `production` требуют `ACCEPT` по тем же кадрам. Добавление снимка сохраняет хеш брифа.
 
 ## Команды проверки

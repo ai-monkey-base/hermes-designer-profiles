@@ -29,6 +29,22 @@ test('a static journey can publish the initial state without a synthetic interac
   assert.throws(parse, /click\/press steps or captureBefore/);
 });
 
+test('a journey can compare styles to visible original controls by role', () => {
+  const journey = {
+    id: 'signup', before: { selector: 'main', attribute: 'data-state', value: 'login' },
+    styleBaseline: { primary: '#continue' },
+    steps: [{
+      action: { type: 'click', selector: '#signup' },
+      expect: { selector: 'main', attribute: 'data-state', value: 'roles' },
+      styleMatches: { primary: '.role-button' },
+    }],
+  };
+  const parse = () => parseJourneySpec(JSON.stringify({ journeys: [journey] }));
+  assert.deepEqual(parse(), [journey]);
+  journey.steps[0].styleMatches = { back: '.role-button' };
+  assert.throws(parse, /roles in styleBaseline/);
+});
+
 test('final review checks frozen build, current briefs and published media', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'studio-review-verification-'));
   t.after(() => rm(temp, { recursive: true, force: true }));

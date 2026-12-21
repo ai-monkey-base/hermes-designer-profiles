@@ -91,6 +91,12 @@ function verifyReferenceFile(file, directory, kind) {
     descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stat = fstatSync(descriptor);
     if (!stat.isFile() || !stat.size) return false;
+    if (kind === 'qa') {
+      const bytes = readFileSync(descriptor);
+      if (bytes.length !== stat.size || createHash('sha256').update(bytes).digest('hex') !== file.sha256) return false;
+      const report = JSON.parse(bytes);
+      return isRecord(report) ? report : false;
+    }
     const hash = createHash('sha256');
     const buffer = Buffer.allocUnsafe(64 * 1024);
     let length = readSync(descriptor, buffer, 0, buffer.length, null);
@@ -228,7 +234,7 @@ function checkCompositionPlan(plan, stage, directory, problems) {
 }
 
 function checkCompositionPreview(preview, context, problems) {
-  const { comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve } = context;
+  const { comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve, styleRoles } = context;
   if (!isDigest(comparisonDigest) || preview?.build_sha256 !== comparisonDigest) {
     problems.push('compositionPreview: record the static preview for the current build');
     return;
@@ -252,6 +258,9 @@ function checkCompositionPreview(preview, context, problems) {
   if (!hasText(probeTask) || !hasText(review?.task) || probeTask === review.task) {
     problems.push('compositionPreview: name separate probe and critic cards');
   }
+  if (Array.isArray(styleRoles) && styleRoles.length) {
+    checkStyleEvidence(preview, context, problems);
+  }
   if (!hasText(comparisonChoice) || !hasText(review?.task) || review.verdict !== 'ACCEPT' ||
       review.variant !== comparisonChoice || review.build_sha256 !== comparisonDigest || review.decisionsDigest !== decisionsDigest ||
       review.frames?.desktop !== desktop?.sha256 || review.frames?.mobile !== mobile?.sha256) {
@@ -263,6 +272,23 @@ function checkCompositionPreview(preview, context, problems) {
   }
   if (preserve && !hasText(review.observations?.preservation)) {
     problems.push('compositionPreview: review preservation of the approved original');
+  }
+}
+
+function checkStyleEvidence(preview, { directory, comparisonDigest, reviewState, styleRoles }, problems) {
+  const report = verifyReferenceFile(preview.qa, directory, 'qa');
+  if (report?.qa_status !== 'PASS' || report.build_sha256 !== comparisonDigest || !Array.isArray(report.checks)) {
+    problems.push('compositionPreview: verify the style parity QA report for the current build');
+    return;
+  }
+  for (const viewport of ['desktop', 'mobile']) {
+    const check = report.checks.find(item => item?.viewport === viewport && item.status === 'PASS');
+    const frame = hasText(preview[viewport]?.path) ? basename(preview[viewport].path, '.png') : '';
+    const journey = Array.isArray(check?.journeys) && check.journeys.find(item => item?.id === reviewState &&
+      Array.isArray(item.steps) && item.steps.some(step => step?.frame === frame));
+    const covered = journey ? journey.steps.flatMap(step => Array.isArray(step?.styleMatches) ? step.styleMatches : []) : [];
+    const missing = styleRoles.filter(role => !covered.includes(role));
+    if (missing.length) problems.push(`compositionPreview: style parity is missing on ${viewport} for ${missing.join(', ')}`);
   }
 }
 
@@ -582,6 +608,16 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
       problems.push('visualIntent: name the changed state with its Playwright journey ID');
     }
   }
+  const styleRoles = plan.visualIntent?.styleRoles;
+  if ((retainedLayout && changedControls) || styleRoles !== undefined) {
+    if (!Array.isArray(styleRoles) || !styleRoles.length || !styleRoles.every(role => typeof role === 'string' &&
+        /^[a-z][a-z0-9-]*$/.test(role)) || new Set(styleRoles).size !== styleRoles.length) {
+      problems.push('visualIntent: name the original style roles reused by the changed controls');
+    }
+    if (typeof reviewState !== 'string' || !hasText(reviewState)) {
+      problems.push('visualIntent: use a Playwright journey for style parity');
+    }
+  }
   if (stage === 'brief' || Object.hasOwn(plan, 'visualIntent') || plan.researchScope === 'reuse' || newComposition) {
     checkVisualIntent(plan, problems, true, newComposition);
   }
@@ -615,7 +651,7 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
   if (stage === 'preview' || (stage === 'production' &&
       (newComposition || reviewState !== undefined || Object.hasOwn(plan, 'compositionPreview')))) {
     checkCompositionPreview(compositionPreview, {
-      comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve: retainedLayout,
+      comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve: retainedLayout, styleRoles,
     }, problems);
   }
   if (stage === 'production' && (!isDigest(comparisonDigest) || !hasEvidence(conceptApproval, revision) ||

@@ -237,12 +237,14 @@ test('reuse cannot bypass composition review when the main asset or registration
   value.conceptApproval = { ...evidence, decisionsDigest: incomplete.decisionsDigest, comparisonDigest, choice: 'a' };
   assert.match(run('production').problems.join('\n'), /compositionPreview: record the static preview/);
   assert.match(run('brief').problems.join('\n'), /visualIntent: name the changed state/);
+  assert.match(run('brief').problems.join('\n'), /visualIntent: name the original style roles/);
   value.compositionPlan = {
     mode: 'assemble', direction: 'Оригинальная форма с новым фоном',
     parts: [{ id: 'assets', useMode: 'adapt', kind: 'asset', source, use: 'В кадре видны крылья бабочки' }],
   };
   value.visualIntent.subject = structuredClone(visualIntent.subject);
   value.visualIntent.reviewState = 'signup';
+  value.visualIntent.styleRoles = ['heading', 'primary', 'field', 'back'];
   assert.match(run('brief').problems.join('\n'), /compositionPlan: record what stays/);
   value.compositionPlan.preserve = 'Оригинальный компонент формы Liquid; его сетка и поля сохраняются.';
   value.compositionPlan.parts[0].target = 'AsciiLiquidLogin.customImageSrc';
@@ -281,8 +283,31 @@ test('reuse cannot bypass composition review when the main asset or registration
   delete value.compositionPreview.review.observations.preservation;
   assert.match(run('preview').problems.join('\n'), /review preservation/);
   value.compositionPreview.review.observations.preservation = 'У исходной формы сохранены поля и порядок; бабочка в родном фоне.';
+  assert.match(run('preview').problems.join('\n'), /style parity.*QA report/);
+  const qa = {
+    build_sha256: comparisonDigest, qa_status: 'PASS',
+    checks: ['desktop', 'mobile'].map(viewport => ({
+      viewport, status: 'PASS', journeys: [{ id: 'signup', mode: 'no-preference', steps: [
+        { frame: `journey-signup-${viewport}-no-preference-1`, styleMatches: ['heading', 'primary'] },
+        { frame: `journey-signup-${viewport}-no-preference-2`, styleMatches: ['field', 'back'] },
+      ] }],
+    })),
+  };
+  const recordQa = () => {
+    value.compositionPreview.qa = writeArtifact(directory, 'qa.json', Buffer.from(JSON.stringify(qa)));
+  };
+  recordQa();
   assert.equal(run('preview').ok, true, run('preview').problems.join('\n'));
   assert.equal(run('production').ok, true, run('production').problems.join('\n'));
+  qa.checks[1].journeys[0].steps[1].styleMatches = ['back'];
+  recordQa();
+  assert.match(run('preview').problems.join('\n'), /style parity.*mobile.*field/);
+  qa.checks[1].journeys[0].steps[1].styleMatches = ['field', 'back'];
+  qa.build_sha256 = 'b'.repeat(64);
+  recordQa();
+  assert.match(run('production').problems.join('\n'), /style parity.*QA report/);
+  qa.build_sha256 = comparisonDigest;
+  recordQa();
   value.compositionPreview.probeTask = value.compositionPreview.review.task;
   assert.match(run('production').problems.join('\n'), /separate probe and critic cards/);
 });
