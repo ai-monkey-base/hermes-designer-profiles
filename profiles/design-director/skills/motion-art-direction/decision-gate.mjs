@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
-import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const siteDecisions = ['theme', 'typography', 'composition', 'icons', 'controls', 'navigation', 'motion', 'assets'];
@@ -171,8 +171,9 @@ function checkAcquiredSource(plan, id, source, kind, directory, problems) {
 }
 
 function needsCompositionEvidence(plan) {
-  return Object.hasOwn(plan, 'compositionPlan') || (plan.researchScope !== 'reuse' &&
-    plan.decisions.some(decision => ['composition', 'assets'].includes(decision?.id) && decision.status === 'specified'));
+  return Object.hasOwn(plan, 'compositionPlan') || plan.decisions.some(decision =>
+    decision?.status === 'specified' && (decision.id === 'composition' ||
+      (decision.id === 'assets' && (decision.impact !== 'secondary' || hasText(selectedSource(decision))))));
 }
 
 function checkCompositionPlan(plan, stage, directory, problems) {
@@ -182,6 +183,17 @@ function checkCompositionPlan(plan, stage, directory, problems) {
     problems.push('compositionPlan: record how the new composition will be built');
     return;
   }
+  const reuse = plan.researchScope === 'reuse';
+  if (reuse) {
+    if (!hasText(composition.preserve)) {
+      problems.push('compositionPlan: record what stays from the approved original');
+    }
+    const source = { path: plan.baseline?.sourceFile, sha256: plan.baseline?.sourceSha256 };
+    if (!hasText(source.path) || !isDigest(source.sha256) ||
+        (stage !== 'brief' && !verifyReferenceFile(source, directory, 'code'))) {
+      problems.push('baseline: verify the original component source and SHA-256 inside the brief directory');
+    }
+  }
   const ids = new Set();
   for (const part of composition.parts) {
     if (!isRecord(part) || !hasText(part.id) || ids.has(part.id) || !hasText(part.use) ||
@@ -190,6 +202,9 @@ function checkCompositionPlan(plan, stage, directory, problems) {
       continue;
     }
     ids.add(part.id);
+    if (reuse && part.useMode !== 'reference' && !hasText(part.target)) {
+      problems.push(`${part.id}: name the exact slot or component that changes`);
+    }
     if (part.useMode === 'original') {
       if (!hasText(part.reason)) problems.push(`${part.id}: explain why existing components or assets did not fit`);
       continue;
@@ -213,15 +228,29 @@ function checkCompositionPlan(plan, stage, directory, problems) {
 }
 
 function checkCompositionPreview(preview, context, problems) {
-  const { comparisonDigest, comparisonChoice, decisionsDigest, directory } = context;
+  const { comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve } = context;
   if (!isDigest(comparisonDigest) || preview?.build_sha256 !== comparisonDigest) {
     problems.push('compositionPreview: record the static preview for the current build');
     return;
   }
-  const { desktop, mobile, review } = preview;
+  const { desktop, mobile, probeTask, review } = preview;
   if (desktop?.sha256 === mobile?.sha256 || !verifyReferenceFile(desktop, directory, 'png') ||
       !verifyReferenceFile(mobile, directory, 'png')) {
     problems.push('compositionPreview: verify separate desktop and mobile PNG files with their SHA-256');
+  }
+  if (reviewState) {
+    const journeyStep = (frame, viewport) => {
+      if (!hasText(frame?.path)) return;
+      const key = /^journey-(.+)-(desktop|mobile)-(?:no-preference|reduce)-([1-9]\d*)\.png$/.exec(basename(frame.path));
+      if (key?.[1] === reviewState && key[2] === viewport) return key[3];
+    };
+    const desktopStep = journeyStep(desktop, 'desktop');
+    if (!desktopStep || desktopStep !== journeyStep(mobile, 'mobile')) {
+      problems.push(`compositionPreview: publish desktop and mobile frames for ${reviewState} after the same action`);
+    }
+  }
+  if (!hasText(probeTask) || !hasText(review?.task) || probeTask === review.task) {
+    problems.push('compositionPreview: name separate probe and critic cards');
   }
   if (!hasText(comparisonChoice) || !hasText(review?.task) || review.verdict !== 'ACCEPT' ||
       review.variant !== comparisonChoice || review.build_sha256 !== comparisonDigest || review.decisionsDigest !== decisionsDigest ||
@@ -231,6 +260,9 @@ function checkCompositionPreview(preview, context, problems) {
   }
   for (const criterion of compositionCriteria) {
     if (!hasText(review.observations?.[criterion])) problems.push(`compositionPreview: review ${criterion}`);
+  }
+  if (preserve && !hasText(review.observations?.preservation)) {
+    problems.push('compositionPreview: review preservation of the approved original');
   }
 }
 
@@ -540,6 +572,16 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
   const strict = stage !== 'production' || Object.hasOwn(plan, 'researchScope');
   if (strict) checkResearchScope(plan, problems);
   const newComposition = needsCompositionEvidence(plan);
+  const retainedLayout = plan.decisions.some(decision => decision?.id === 'composition' && decision.status === 'retained');
+  const changedControls = plan.decisions.some(decision => decision?.id === 'controls' &&
+    ['specified', 'accepted', 'delegated', 'fallback'].includes(decision.status) &&
+    (decision.impact !== 'copy' || hasText(selectedSource(decision))));
+  const reviewState = plan.visualIntent?.reviewState;
+  if (((retainedLayout || newComposition) && changedControls) || reviewState !== undefined) {
+    if (typeof reviewState !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(reviewState)) {
+      problems.push('visualIntent: name the changed state with its Playwright journey ID');
+    }
+  }
   if (stage === 'brief' || Object.hasOwn(plan, 'visualIntent') || plan.researchScope === 'reuse' || newComposition) {
     checkVisualIntent(plan, problems, true, newComposition);
   }
@@ -561,15 +603,20 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
   if (strict) checkCoverage(plan, problems, [], stage === 'brief');
   for (const missing of required) problems.push(`${missing}: missing decision`);
   if (strict && plan.mode === 'interactive') checkRepeatedComparisons(plan.decisions, problems);
-  if (stage === 'brief' || plan.referenceArtifacts === true) checkReferenceFiles(plan, stage, directory, problems);
+  if (stage === 'brief' || plan.referenceArtifacts === true || plan.decisions.some(d => isRecord(d) && selectedSource(d))) {
+    checkReferenceFiles(plan, stage, directory, problems);
+  }
 
   const { briefApproval, conceptApproval, referenceFiles, compositionPreview, ...brief } = plan;
   const decisionsDigest = digest(brief);
   if (stage !== 'brief' && (!hasEvidence(briefApproval, revision) || briefApproval.decisionsDigest !== decisionsDigest)) {
     problems.push('brief approval: current revision and decision digest must match');
   }
-  if (stage === 'preview' || (stage === 'production' && (newComposition || Object.hasOwn(plan, 'compositionPreview')))) {
-    checkCompositionPreview(compositionPreview, { comparisonDigest, comparisonChoice, decisionsDigest, directory }, problems);
+  if (stage === 'preview' || (stage === 'production' &&
+      (newComposition || reviewState !== undefined || Object.hasOwn(plan, 'compositionPreview')))) {
+    checkCompositionPreview(compositionPreview, {
+      comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve: retainedLayout,
+    }, problems);
   }
   if (stage === 'production' && (!isDigest(comparisonDigest) || !hasEvidence(conceptApproval, revision) ||
     conceptApproval.decisionsDigest !== decisionsDigest || conceptApproval.comparisonDigest !== comparisonDigest ||

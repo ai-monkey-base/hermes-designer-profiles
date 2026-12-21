@@ -77,7 +77,11 @@
 
 Для этого маршрута `visualIntent.subject` содержит статичную подачу доминанты на desktop/mobile и текущую оценку по режиму даже при `priority: balanced` или `interaction`. В небольшом интерфейсе доминантой может быть основной UI-блок.
 
-После раннего ревью добавь `compositionPreview: {build_sha256, desktop, mobile, review}`. `desktop` и `mobile` содержат отдельные PNG как `{path, sha256}` в каталоге брифа. Копии опубликованных кадров должны побайтно совпасть с манифестом. Для `review` возьми результат того же варианта из карточки критика. Поля `task`, `variant`, `decisionsDigest`, `build_sha256`, `verdict: ACCEPT`, `frames: {desktop, mobile}` с SHA кадров и `observations: {composition, typography, visual, mobile, references}` связывают проверку с конкретным брифом и снимком. Сверь исполнителя и состояние карточки через Kanban прежде, чем записывать результат. Добавление снимка сохраняет хеш брифа.
+При `researchScope: reuse` смена главного визуала тоже требует `compositionPlan`. Сохрани исходный компонент в каталоге брифа и запиши `baseline.sourceFile` и `baseline.sourceSha256`. В `compositionPlan.preserve` назови сохраняемые части, в `parts[].target` для каждой правки задай точную точку встраивания. Для изменений только второстепенного локального материала укажи `assets.impact: secondary` и объясни это в `observation`. Неизменившиеся ассеты запиши как `retained`.
+
+При смене сценария в новой или сохранённой композиции задай `visualIntent.reviewState` с ID браузерного сценария, например `signup`. Для QA используй тот же ID в `journey-spec`. В допуск входят кадры desktop и mobile после одного и того же шага с именами из манифеста `journey-<id>-<viewport>-<motion>-<шаг>.png`. Для правки только текста контрола укажи `controls.impact: copy`.
+
+После раннего ревью добавь `compositionPreview: {build_sha256, desktop, mobile, probeTask, review}`. `desktop` и `mobile` содержат отдельные PNG как `{path, sha256}` в каталоге брифа. Копии кадров должны побайтно совпасть с манифестом. Из независимой карточки критика возьми `review: {task, variant, decisionsDigest, build_sha256, verdict, frames, observations}`. `frames` содержит SHA desktop и mobile, `observations` — `composition`, `typography`, `visual`, `mobile`, `references` и `preservation` для сохранённой композиции. Сверь карточки производителя и критика через Kanban. `preview` и `production` требуют `ACCEPT` по тем же кадрам. Добавление снимка сохраняет хеш брифа.
 
 ## Команды проверки
 

@@ -136,6 +136,7 @@ test('a composition assembled from components requires actual sources and a revi
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const value = plan();
   value.visualIntent.priority = 'balanced';
+  value.visualIntent.reviewState = 'entry';
   const source = 'https://example.test/entry';
   const promptSource = 'https://example.test/lighting';
   value.compositionPlan = {
@@ -170,11 +171,11 @@ test('a composition assembled from components requires actual sources and a revi
     Buffer.from('Change the portrait lighting once when the visitor selects a role.')));
   assert.equal(run('concept').ok, true, run('concept').problems.join('\n'));
   assert.match(run('preview').problems.join('\n'), /compositionPreview/);
-  const desktop = writeArtifact(directory, 'desktop.png', tinyPng);
-  const mobile = writeArtifact(directory, 'mobile.png', otherPng);
+  const desktop = writeArtifact(directory, 'journey-entry-desktop-no-preference-1.png', tinyPng);
+  const mobile = writeArtifact(directory, 'journey-entry-mobile-no-preference-1.png', otherPng);
   value.compositionPreview = {
     build_sha256: comparisonDigest,
-    desktop, mobile,
+    desktop, mobile, probeTask: 't_probe',
     review: {
       task: 't_review', build_sha256: comparisonDigest, decisionsDigest: brief.decisionsDigest, variant: 'a', verdict: 'ACCEPT',
       frames: { desktop: desktop.sha256, mobile: mobile.sha256 },
@@ -205,8 +206,85 @@ test('a composition assembled from components requires actual sources and a revi
   value.compositionPreview.review.decisionsDigest = brief.decisionsDigest;
   delete value.compositionPreview.review.observations.typography;
   assert.match(show().problems.join('\n'), /typography/);
-  writeFileSync(join(directory, 'mobile.png'), tinyPng);
+  writeFileSync(join(directory, mobile.path), tinyPng);
   assert.match(show().problems.join('\n'), /desktop and mobile PNG/);
+});
+
+test('reuse cannot bypass composition review when the main asset or registration flow changes', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-reused-composition-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  const source = 'https://example.test/imago';
+  value.visualIntent.priority = 'balanced';
+  delete value.visualIntent.subject;
+  value.researchScope = 'reuse';
+  value.baseline = { ref: 'Desktop:239', comparisonDigest };
+  value.referenceArtifacts = true;
+  value.mainDecision = 'composition';
+  value.decisions = value.decisions.map(({ id, question, choice }) => ({
+    id, question, choice, status: 'retained', previousChoiceRef: value.baseline.ref, response: evidence,
+  }));
+  const assets = value.decisions.find(item => item.id === 'assets');
+  Object.assign(assets, { status: 'specified', choice: source, observation: 'Бабочка под карточкой' });
+  const controls = value.decisions.find(item => item.id === 'controls');
+  Object.assign(controls, { status: 'specified', choice: 'Два пути', observation: 'Появляются после Sign up' });
+  const run = stage => check(value, stage, { ...context, directory });
+  assert.match(run('brief').problems.join('\n'), /compositionPlan: record how/);
+  assets.impact = 'secondary';
+  Object.assign(assets, { useMode: 'adapt', artifactKind: 'asset' });
+  const incomplete = run('brief');
+  value.briefApproval = { ...evidence, decisionsDigest: incomplete.decisionsDigest };
+  value.conceptApproval = { ...evidence, decisionsDigest: incomplete.decisionsDigest, comparisonDigest, choice: 'a' };
+  assert.match(run('production').problems.join('\n'), /compositionPreview: record the static preview/);
+  assert.match(run('brief').problems.join('\n'), /visualIntent: name the changed state/);
+  value.compositionPlan = {
+    mode: 'assemble', direction: 'Оригинальная форма с новым фоном',
+    parts: [{ id: 'assets', useMode: 'adapt', kind: 'asset', source, use: 'В кадре видны крылья бабочки' }],
+  };
+  value.visualIntent.subject = structuredClone(visualIntent.subject);
+  value.visualIntent.reviewState = 'signup';
+  assert.match(run('brief').problems.join('\n'), /compositionPlan: record what stays/);
+  value.compositionPlan.preserve = 'Оригинальный компонент формы Liquid; его сетка и поля сохраняются.';
+  value.compositionPlan.parts[0].target = 'AsciiLiquidLogin.customImageSrc';
+  const sourceFile = writeArtifact(directory, 'liquid.tsx', Buffer.from('export const Liquid = () => <form />;'));
+  value.baseline.sourceFile = sourceFile.path;
+  value.baseline.sourceSha256 = sourceFile.sha256;
+  value.referenceFiles = { assets: {
+    kind: 'asset', source, rights: 'Local test fixture', approval: evidence,
+    ...writeArtifact(directory, 'imago.png', tinyPng),
+  } };
+  const brief = run('brief');
+  assert.equal(brief.ok, true, brief.problems.join('\n'));
+  value.briefApproval = { ...evidence, decisionsDigest: brief.decisionsDigest };
+  value.conceptApproval = { ...evidence, decisionsDigest: brief.decisionsDigest, comparisonDigest, choice: 'a' };
+  assert.equal(run('concept').ok, true, run('concept').problems.join('\n'));
+  writeFileSync(join(directory, 'liquid.tsx'), 'different component');
+  assert.match(run('concept').problems.join('\n'), /baseline: verify the original/);
+  writeFileSync(join(directory, 'liquid.tsx'), 'export const Liquid = () => <form />;');
+  const desktop = writeArtifact(directory, 'journey-signup-desktop-no-preference-1.png', tinyPng);
+  const login = writeArtifact(directory, 'journey-signup-mobile-no-preference-before.png', otherPng);
+  value.compositionPreview = {
+    build_sha256: comparisonDigest, desktop, mobile: login, probeTask: 't_probe',
+    review: {
+      task: 't_review', build_sha256: comparisonDigest, decisionsDigest: brief.decisionsDigest, variant: 'a',
+      verdict: 'ACCEPT', frames: { desktop: desktop.sha256, mobile: login.sha256 },
+      observations: { composition: 'Действия в исходной карточке', typography: 'Подписи переносятся',
+        visual: 'Бабочка за карточкой', mobile: 'Оба действия в видимой области',
+        references: 'Исходная сетка сохранена', preservation: 'Форма импортирована, изображение входит в customImageSrc' },
+    },
+  };
+  assert.match(run('preview').problems.join('\n'), /desktop and mobile frames for signup/);
+  assert.equal(run('production').ok, false);
+  value.compositionPreview.mobile = writeArtifact(directory, 'journey-signup-mobile-no-preference-2.png', otherPng);
+  assert.match(run('preview').problems.join('\n'), /after the same action/);
+  value.compositionPreview.mobile = writeArtifact(directory, 'journey-signup-mobile-no-preference-1.png', otherPng);
+  delete value.compositionPreview.review.observations.preservation;
+  assert.match(run('preview').problems.join('\n'), /review preservation/);
+  value.compositionPreview.review.observations.preservation = 'У исходной формы сохранены поля и порядок; бабочка в родном фоне.';
+  assert.equal(run('preview').ok, true, run('preview').problems.join('\n'));
+  assert.equal(run('production').ok, true, run('production').problems.join('\n'));
+  value.compositionPreview.probeTask = value.compositionPreview.review.task;
+  assert.match(run('production').problems.join('\n'), /separate probe and critic cards/);
 });
 
 test('adaptation keeps concrete owner choices and reuses an approved composition without a new comparison', t => {
