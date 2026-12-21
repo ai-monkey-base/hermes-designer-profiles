@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { measureTechnology } from '../examples/technology/qa.mjs';
 import { readBuild } from './preview.mjs';
-import { buildDigest } from './run.mjs';
+import { buildDigest, summarizeQa } from './run.mjs';
 import { parseJourneySpec, readMotionSpec } from './motion-scenes.mjs';
 import { proveBuild } from './build-provenance.mjs';
 import { faceSupportsWeight } from './concept-spec.mjs';
@@ -43,6 +43,36 @@ test('a journey can compare styles to visible original controls by role', () => 
   assert.deepEqual(parse(), [journey]);
   journey.steps[0].styleMatches = { back: '.role-button' };
   assert.throws(parse, /roles in styleBaseline/);
+});
+
+test('a short QA result retains failure status and links while full review evidence remains intact', () => {
+  const qa = {
+    stage: 'concept-preview',
+    qa_status: 'PASS',
+    build_path: '/tmp/site',
+    build_sha256: 'a'.repeat(64),
+    qa_report: '/tmp/qa.json',
+    checks: [{ viewport: 'mobile', status: 'PASS' }],
+    review_snapshot: {
+      manifest_path: '/tmp/review/review.json', qa_report_path: '/tmp/review/qa.json',
+      screenshots: { mobile: '/tmp/mobile.png' },
+    },
+  };
+  const summary = summarizeQa(qa);
+  assert.equal(summary.qa_status, 'PASS');
+  assert.equal(summary.build_sha256, qa.build_sha256);
+  assert.equal(summary.qa_report, qa.qa_report);
+  assert.equal(summary.stage, qa.stage);
+  assert.deepEqual(summary.review_snapshot, {
+    manifest_path: '/tmp/review/review.json',
+    qa_report_path: '/tmp/review/qa.json',
+  });
+  assert.deepEqual(qa.review_snapshot.screenshots, { mobile: '/tmp/mobile.png' });
+  const failure = summarizeQa({ ...qa, qa_status: 'FAIL', review_snapshot: undefined,
+    checks: [...qa.checks, { viewport: 'desktop', status: 'FAIL' }] });
+  assert.deepEqual(failure.failed_viewports, ['desktop']);
+  assert.equal(failure.qa_status, 'FAIL');
+  assert.equal(failure.review_snapshot, undefined);
 });
 
 test('final review checks frozen build, current briefs and published media', async t => {

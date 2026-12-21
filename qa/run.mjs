@@ -390,6 +390,19 @@ export async function runQa(values, workspace = root) {
   return result;
 }
 
+export function summarizeQa(result) {
+  const { qa_status, build_path, build_sha256, git_sha, stage, qa_report, review_snapshot, error, checks } = result;
+  return {
+    qa_status, build_path, build_sha256, git_sha, stage, qa_report,
+    ...(review_snapshot && { review_snapshot: {
+      manifest_path: review_snapshot.manifest_path,
+      qa_report_path: review_snapshot.qa_report_path,
+    } }),
+    ...(error && { error }),
+    ...(qa_status === 'FAIL' && { failed_viewports: checks.filter(check => check.status === 'FAIL').map(check => check.viewport) }),
+  };
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -415,6 +428,7 @@ async function main() {
       'source-checkout': { type: 'string' },
       'build-recipe': { type: 'string' },
       'assets-doc': { type: 'string' },
+      summary: { type: 'boolean' },
     },
   });
   if (values['publish-package']) {
@@ -429,7 +443,7 @@ async function main() {
     return;
   }
   const result = await runQa(values);
-  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  process.stdout.write(JSON.stringify(values.summary ? summarizeQa(result) : result, null, 2) + '\n');
   if (result.qa_status === 'FAIL') process.exitCode = 1;
 }
 
