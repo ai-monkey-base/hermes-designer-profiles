@@ -78,6 +78,7 @@ File.open(critic.join('.studio-review-access.lock'), File::RDWR | File::CREAT, 0
     skills = SKILL_ROOTS.map { |name| critic.join('skills', name) }.select(&:directory?).map(&:to_s)
     servers[ALIAS] = {
       'enabled' => true, 'command' => RbConfig.ruby,
+      'cwd' => home.to_s,
       'args' => [File.realpath(__FILE__), home.to_s, 'serve', board, task, SecureRandom.hex(16),
                  command.to_s, *(dirs + skills).uniq],
       'env' => { 'STUDIO_REVIEW_BOARD' => '${HERMES_KANBAN_BOARD}', 'STUDIO_REVIEW_TASK' => '${HERMES_KANBAN_TASK}',

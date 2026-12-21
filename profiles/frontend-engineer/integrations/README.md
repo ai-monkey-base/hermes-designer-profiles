@@ -5,6 +5,7 @@
 - [Storybook MCP](mcp/storybook.yaml) для проектов с запущенным Storybook.
 - [Playwright MCP](../../design-director/integrations/mcp/playwright.yaml) для диагностики в браузере. Директор и инженер используют один фрагмент и один npm lockfile.
 - [Figma MCP](../../design-director/integrations/mcp/figma.yaml) для чтения слоёв, структуры и стилей из согласованного фрейма. Используй выбранные в брифе узлы и существующие компоненты проекта. [Подключение](../../../README.md#figma-mcp).
+- [MotionSites MCP](mcp/motionsites.yaml) для сверки выбранного дизайна, ссылок шаблона или кода существующего проекта по ID из задания. После включения фрагмента добавь `mcp-motionsites` на нужной поверхности, пройди вход через `hermes -p frontend-engineer mcp login motionsites` и проверь `hermes -p frontend-engineer mcp test motionsites`. Для адаптации используй утверждённые локальные материалы по [правилам сцены](../skills/motion-effect-adoption/SKILL.md).
 
 Фрагменты MCP подключаются к `mcp_servers` локального `config.yaml` инженера. Воспроизводимая проверка сборки запускается командой QA из checkout проекта.
 
