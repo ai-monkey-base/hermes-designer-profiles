@@ -51,6 +51,7 @@ function writeArtifact(directory, path, bytes) {
 }
 
 const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jA1sAAAAASUVORK5CYII=', 'base64');
+const otherPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAIAAAAW4yFwAAAADklEQVR4nGP4zwAE/xkACP8B/0AhLC4AAAAASUVORK5CYII=', 'base64');
 
 function plan() {
   const ids = ['theme', 'typography', 'composition', 'icons', 'controls', 'navigation', 'motion', 'assets', 'catalog', 'product', 'cart'];
@@ -115,6 +116,97 @@ test('a visual-first brief requires a shown subject and observable reference che
   const problems = prepareInterview(value, context, ['motion'], '/tmp').problems;
   assert.ok(problems.includes('visualIntent: show the subject on desktop and mobile and record the owner response'));
   assert.ok(problems.includes('visualIntent: each reference needs preview evidence and observable state checks'));
+});
+
+test('a balanced brief cannot skip evidence for a new subject and composition', () => {
+  const value = plan();
+  value.visualIntent.priority = 'balanced';
+  delete value.visualIntent.subject;
+  for (const id of ['composition', 'assets']) {
+    const item = value.decisions.find(decision => decision.id === id);
+    Object.assign(item, { status: 'specified', choice: 'Новый ASCII-портрет в новой сетке', observation: 'Действия рядом с портретом' });
+  }
+  const result = check(value);
+  assert.ok(result.problems.includes('compositionPlan: record how the new composition will be built'));
+  assert.ok(result.problems.includes('visualIntent: show the subject on desktop and mobile and record the owner response'));
+});
+
+test('a composition assembled from components requires actual sources and a reviewed static preview', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-composition-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  value.visualIntent.priority = 'balanced';
+  const source = 'https://example.test/entry';
+  const promptSource = 'https://example.test/lighting';
+  value.compositionPlan = {
+    mode: 'assemble',
+    direction: 'Одна тёмная композиция с портретом и тремя действиями',
+    parts: [
+      { id: 'entry', useMode: 'adapt', source, kind: 'code', use: 'Взять форму, применить типографику проекта' },
+      { id: 'lighting', useMode: 'adapt', source: promptSource, kind: 'prompt',
+        use: 'Смена света на портрете при выборе роли' },
+      { id: 'portrait', useMode: 'original', use: 'Подготовить портрет с читаемыми глазами',
+        reason: 'Локальные ассеты и проверенные каталоги не дали подходящий ракурс' },
+    ],
+  };
+  const run = (stage, extra = {}) => validateDecisions(value, {
+    ...context, directory, stage, comparisonDigest, comparisonChoice: 'a', ...extra,
+  });
+  const brief = run('brief');
+  assert.equal(brief.ok, true, brief.problems.join('\n'));
+  value.briefApproval = { ...evidence, decisionsDigest: brief.decisionsDigest };
+  assert.match(run('concept').problems.join('\n'), /entry: record the acquired source/);
+  value.referenceFiles = { entry: {
+    kind: 'code', source, rights: 'Local test fixture', approval: evidence,
+    ...writeArtifact(directory, 'entry.html', Buffer.from('<form><button>Войти</button></form>')),
+  } };
+  assert.match(run('concept').problems.join('\n'), /lighting: record the acquired source/);
+  value.referenceFiles.lighting = {
+    kind: 'prompt', source: promptSource, rights: 'Local test fixture', approval: evidence,
+    ...writeArtifact(directory, 'lighting.txt', Buffer.from('<html>Preview only</html>')),
+  };
+  assert.match(run('concept').problems.join('\n'), /lighting: source file or SHA-256/);
+  Object.assign(value.referenceFiles.lighting, writeArtifact(directory, 'lighting.txt',
+    Buffer.from('Change the portrait lighting once when the visitor selects a role.')));
+  assert.equal(run('concept').ok, true, run('concept').problems.join('\n'));
+  assert.match(run('preview').problems.join('\n'), /compositionPreview/);
+  const desktop = writeArtifact(directory, 'desktop.png', tinyPng);
+  const mobile = writeArtifact(directory, 'mobile.png', otherPng);
+  value.compositionPreview = {
+    build_sha256: comparisonDigest,
+    desktop, mobile,
+    review: {
+      task: 't_review', build_sha256: comparisonDigest, decisionsDigest: brief.decisionsDigest, variant: 'a', verdict: 'ACCEPT',
+      frames: { desktop: desktop.sha256, mobile: mobile.sha256 },
+      observations: {
+        composition: 'Взгляд первым цепляется за лицо, форма следует в том же ритме',
+        typography: 'Текст формы читается рядом с крупным заголовком',
+        visual: 'Глаза видны в обоих кадрах',
+        mobile: 'Три действия остаются над портретом, без наложения',
+        references: 'Из исходного компонента использована форма с согласованным масштабом',
+      },
+    },
+  };
+  const show = () => run('preview', { comparisonDigest });
+  assert.equal(show().ok, true, show().problems.join('\n'));
+  value.conceptApproval = { ...evidence, decisionsDigest: brief.decisionsDigest, comparisonDigest, choice: 'a' };
+  assert.equal(run('production').ok, true, run('production').problems.join('\n'));
+  value.compositionPreview.review.frames.mobile = desktop.sha256;
+  assert.match(show().problems.join('\n'), /review/);
+  assert.equal(run('production').ok, false);
+  value.compositionPreview.review.frames.mobile = mobile.sha256;
+  value.compositionPreview.review.verdict = 'REQUEST_CHANGES';
+  assert.match(show().problems.join('\n'), /review/);
+  value.compositionPreview.review.verdict = 'ACCEPT';
+  assert.match(run('preview', { comparisonDigest: 'b'.repeat(64) }).problems.join('\n'), /current build/);
+  assert.match(run('preview', { comparisonChoice: 'b' }).problems.join('\n'), /this variant/);
+  value.compositionPreview.review.decisionsDigest = 'b'.repeat(64);
+  assert.match(show().problems.join('\n'), /accepted review/);
+  value.compositionPreview.review.decisionsDigest = brief.decisionsDigest;
+  delete value.compositionPreview.review.observations.typography;
+  assert.match(show().problems.join('\n'), /typography/);
+  writeFileSync(join(directory, 'mobile.png'), tinyPng);
+  assert.match(show().problems.join('\n'), /desktop and mobile PNG/);
 });
 
 test('adaptation keeps concrete owner choices and reuses an approved composition without a new comparison', t => {

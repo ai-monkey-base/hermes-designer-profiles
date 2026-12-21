@@ -36,7 +36,7 @@ skills:
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 9de400b78cc83c14c6cbd0321df79108f9ee6c16e60924519f38f6c18246452c
+      SKILL.md: 2fda66c623569f65062766ae319942afb468ca004bc3212bc571f2b53ffc2a6d
   asset-production:
     role: visual-designer
     activation: kanban-skill
@@ -257,12 +257,12 @@ skills:
     activation: kanban-skill
     source: profiles/design-director/skills/motion-art-direction
     files:
-      SKILL.md: 5ca0a8c0bd89306c510577febdb38248318f99f3b69f0e92301dfee949b90e78
-      CONCEPT_REVIEW.md: 00259ff3c0529e56f6626de43adfb4d63ad18d6e5382b19d0a2c40643c0f7ada
-      INTERACTIVE.md: e18f11e2156c563d3b5c4dd0d50de9508baf1e04b5805712133a16ff3b232e48
+      SKILL.md: bea6576256e2dea9577cf815d0da4eb8f1ace0f01d4b8a86f6dfd88def134746
+      CONCEPT_REVIEW.md: eaab6caa91cf29bb337e0ab6fd332d6cd8bd1c9f1d60d22bc81f0e65c34781a0
+      INTERACTIVE.md: bda5bab323f26f273987f4f37d2f9f61f3a76a857e36056188f6d5cd2bec816a
       REFERENCE_RESEARCH.md: 8f8eeba2324ef04533b9ad2a7d4f98867cc3362735cda846f3af3a2fe7d2e390
-      DECISIONS.md: 990ec3b7ff1b4a5e182f118bb7f6428b256ac42624070e14396ef2b268e3727f
-      decision-gate.mjs: 449795826f45f7717f90c77b4e3a533b0919f2e39919792b99b5aad098844f66
+      DECISIONS.md: bb00ba0e098b431472fcc8aba5b75b7cb04e232e3dfe12c94c8062cdf7cca7da
+      decision-gate.mjs: 6148f109714020b253656dfa8914f007eedb5da4d1af1cb549cd32e0377913b5
   motion-effect-adoption:
     role: frontend-engineer
     activation: kanban-skill

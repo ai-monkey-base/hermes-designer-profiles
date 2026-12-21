@@ -331,11 +331,12 @@ export function parseJourneySpec(bytes) {
   assert.ok(Array.isArray(journeys) && journeys.length, 'Journey spec requires a nonempty journeys array');
   const seen = new Set();
   for (const journey of journeys) {
-    const { id, path = '/', before, steps } = journey;
+    const { id, path = '/', before, steps, captureBefore = false } = journey;
     assert.ok(typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(id) && !seen.has(id), 'Each journey needs a unique short ID');
-    assert.ok(sitePath(path) && validCheck(before) && Array.isArray(steps) && steps.length &&
+    assert.ok(typeof captureBefore === 'boolean', `${id}: captureBefore must be a boolean`);
+    assert.ok(sitePath(path) && validCheck(before) && Array.isArray(steps) && (steps.length || captureBefore) &&
       steps.every(step => ['click', 'press'].includes(step?.action?.type) && validAction(step.action) && validCheck(step.expect)),
-    `${id}: declare a same-site path, initial state and click/press steps with expected states`);
+    `${id}: declare a same-site path, initial state and click/press steps or captureBefore`);
     seen.add(id);
   }
   return journeys;
@@ -347,7 +348,7 @@ export async function inspectJourneys(browser, result, output, journeys, viewpor
     const hasTouch = ['tablet', 'mobile', 'narrow'].includes(viewport);
     const journeysEvidence = [];
     const check = { viewport, width, height, status: 'PASS', journeys: journeysEvidence };
-    for (const { id, path = '/', before, steps } of journeys) {
+    for (const { id, path = '/', before, steps, captureBefore } of journeys) {
       for (const mode of ['no-preference', 'reduce']) {
         const context = await browser.newContext({ viewport: { width, height }, hasTouch, reducedMotion: mode, serviceWorkers: 'block' });
         const errors = [];
@@ -359,6 +360,14 @@ export async function inspectJourneys(browser, result, output, journeys, viewpor
           assert.ok(response?.ok(), `Could not open ${path}`);
           await page.evaluate(() => document.fonts.ready);
           await waitForState(page, before, 'Initial state was never visible');
+          if (captureBefore) {
+            const frame = `journey-${id}-${viewport}-${mode}-before`;
+            const file = join(output, `${frame}.png`);
+            await page.screenshot({ path: file, animations: 'disabled' });
+            assert.ok(await page.evaluate(hasState, before), 'Initial state changed during the screenshot');
+            result.screenshots[frame] = file;
+            evidence.before = { frame, audit: await auditReviewState(page, frame) };
+          }
           for (const [index, { action, expect }] of steps.entries()) {
             assert.ok(!await page.evaluate(hasState, expect), 'Expected state was present before the action');
             const input = await trigger(page, action, hasTouch);

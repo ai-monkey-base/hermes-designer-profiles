@@ -8,13 +8,26 @@ import test from 'node:test';
 import { measureTechnology } from '../examples/technology/qa.mjs';
 import { readBuild } from './preview.mjs';
 import { buildDigest } from './run.mjs';
-import { readMotionSpec } from './motion-scenes.mjs';
+import { parseJourneySpec, readMotionSpec } from './motion-scenes.mjs';
 import { proveBuild } from './build-provenance.mjs';
 import { faceSupportsWeight } from './concept-spec.mjs';
 import { reviewViewports } from './review-coverage.mjs';
 import { prepareReviewEvidence, verifyReviewApproval } from '../scripts/studio-review-preflight.mjs';
 import { prepareReviewInput, publishReviewSnapshot, publishVisualPackage, readReviewBrief,
   readVisualPackage, resolveReviewSourcesRoot, verifyReviewSnapshot } from './review-snapshot.mjs';
+
+test('a static journey can publish the initial state without a synthetic interaction', () => {
+  const journey = {
+    id: 'auth', before: { selector: 'main', attribute: 'data-state', value: 'initial' },
+    captureBefore: true, steps: [],
+  };
+  const parse = () => parseJourneySpec(JSON.stringify({ journeys: [journey] }));
+  assert.deepEqual(parse(), [journey]);
+  journey.captureBefore = 'true';
+  assert.throws(parse, /captureBefore must be a boolean/);
+  journey.captureBefore = false;
+  assert.throws(parse, /click\/press steps or captureBefore/);
+});
 
 test('final review checks frozen build, current briefs and published media', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'studio-review-verification-'));

@@ -178,6 +178,8 @@ PLAYWRIGHT_BROWSERS_PATH=.studio/browsers node --test examples/concept-check/qa.
 
 Внешняя сборка с обычным сценарием принимает `--journey-spec <файл.json>`. Для основной motion-сцены используйте `--motion-spec`. Journey spec описывает один или несколько сценариев на локальных данных. Поля `before` и `expect` задают видимый элемент и ожидаемое значение его атрибута. Для клавиатуры используйте `press` с именем клавиши, для клика или касания — `click`.
 
+Чтобы опубликовать статичный кадр до действия, задайте `captureBefore: true`. Для проверки только исходного состояния оставьте `steps: []`. В манифесте появятся кадры `journey-<id>-<viewport>-<motion>-before`.
+
 ```json
 {
   "journeys": [{
