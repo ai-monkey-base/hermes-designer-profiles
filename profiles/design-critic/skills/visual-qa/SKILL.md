@@ -9,7 +9,7 @@ description: Independently review a frontend build from PNGs and browser QA, or 
 
 For `stage: concept-review`, verify the hash, `concept-preview` stage, and four published PNGs. Compare A/B on desktop and mobile via `read_media_file`. For `stage: adaptation-review`, check the accepted option in the adaptation snapshot and use the previous snapshot as the control. Map each visible brief criterion to a specific frame and width. Check the focal point, action, lighting, material quality, and mobile crop. Weak material or unclear states can warrant `REQUEST_CHANGES` even with passing layout QA. For each option, give `ACCEPT` or `REQUEST_CHANGES` with an observation, frame location, and fix. If required evidence is missing, call `kanban_block`.
 
-For `stage: composition-review`, open the two full-size PNGs from the manifest. Apply the same check to each A/B variant of a new composition. Compare the frames to the selected-part map and observations about the original states. Judge five criteria.
+For `stage: composition-review`, open the full-size PNGs from the manifest for each option at both widths. Compare the frames to the selected-part map and observations about the original states. Judge five criteria.
 
 - `composition` — focal point, attention order, and consistency of grid and density across parts.
 - `typography` — readability of actual labels, hierarchy, letter spacing, and wrapping.
@@ -18,6 +18,8 @@ For `stage: composition-review`, open the two full-size PNGs from the manifest. 
 - `references` — which promised features carried over, why any deviations are justified, and how the parts work together.
 
 For each criterion, name the element and visible result in the frame. Return `REQUEST_CHANGES` with a specific fix for any material defect. Use passing browser journeys as evidence that actions work. Judge composition from the images.
+
+For `compositionPlan.firstScreen`, open the two full-size frames for each variant and the original source for each adapted block. Trace every critical block through the plan, source, implementation file in the frozen snapshot, and rendered frames. Check whether the promised visual or interaction trait survived, and whether the blocks share a coherent hierarchy and rhythm. Check the relationship between the lead visual, content, and primary action at both widths. Return `REQUEST_CHANGES` for a material mismatch or an incoherent screen even when browser QA passed. Block for missing review evidence.
 
 If the brief sets `reviewState`, check desktop and mobile frames of that action from the engineer's manifest. For sign-up, check whether paths are distinguishable, label sizes and wrapping, focus, and placement of the new sign-in method. For a preserved composition, compare against the original frames and verify the specified component and insertion point from published source or browser evidence. Record the result in `observations.preservation`. Return `REQUEST_CHANGES` if a preserved part was substituted.
 
@@ -28,6 +30,8 @@ For motion, map criteria to phases of the main gesture and browser QA for the sa
 Complete with `kanban_complete`. In `metadata.concept_review`, include `build_sha256`, `preferred` (`a`, `b`, or `null`), and `variants` keyed by reviewed option with `verdict` and `observations`. Comparisons require both keys. Set `preferred` only to an `ACCEPT` option. For adaptation, state the scope of local approval.
 
 For a new composition, include the card's `decisionsDigest`. For each option, add `frames: {desktop, mobile}` with the manifest SHA-256 values of the PNGs you opened. Set `observations` to an object with the five criteria above.
+
+For `firstScreen`, add `blocks[blockId]: {part, file, observation}` under each variant. Use the planned part ID and the exact implementation path in the frozen manifest. In the observation, name what is visible at both widths and the preserved trait for an adapted block. Keep source material and screenshots from the same review inputs. The director copies these verdicts unchanged into the decision record.
 
 ## Read the snapshot
 

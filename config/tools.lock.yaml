@@ -30,13 +30,13 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 87391b0d3ae0474039470eb67d5e28cbb9092c71dba14d3b162674575cecf381
+      SKILL.md: 968e5f5186647886922150988c9b898c4a7c8cf691ab124db26a577ebef23b5e
   visual-qa:
     role: design-critic
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 0e6152a00141dd112e0c8667fdae198e405db2f1ea65955576dbf00cff463cde
+      SKILL.md: 966c635412c3a41b9127c532df836f9d83b6723386a3f523038b6c8cf41db053
   asset-production:
     role: visual-designer
     activation: kanban-skill
@@ -258,11 +258,11 @@ skills:
     source: profiles/design-director/skills/motion-art-direction
     files:
       SKILL.md: e23d2c1464248343f1a118fac89dfb4fdf02c4ca1a4fda0e254ad609965484d7
-      CONCEPT_REVIEW.md: c9c2b4e0f9cc274e3bb946e3168ec95a1f6515eef3997afedc3e695f134c7c23
-      INTERACTIVE.md: fb1142a2cf1a0f3a8fec1afdcb455284709be1d233081745a9ead07465049778
-      REFERENCE_RESEARCH.md: 00404c306e8e1e0bf3c28169ea5f20aa6cf7f975bde2552346fdc38f1bed1102
-      DECISIONS.md: 6adac77eacc72d8f2581f970052c021470c09e6f15bbed59e0e09f002c033333
-      decision-gate.mjs: 2ead38be7bff8db3728a72260af88e3ce4ab415e4e0abda2e40c4262e5e6e7ed
+      CONCEPT_REVIEW.md: e39aa532ee3e498139fa9ca1f2d8c9e9ad9c476439c23e82f683a9dc0e8fb842
+      INTERACTIVE.md: fb19409779f47d7a2781b5a3819f16d71743d9a416d3c33a4ba9fe2ed0ca368a
+      REFERENCE_RESEARCH.md: 7e8d8d8ad770efc8e44479fbabdf156d04ba1dc89ecf33a21104edb1cbce508b
+      DECISIONS.md: cd8150c6126bdf5da7ef8e013975d06009cc2a7df9a8ee2280d722d7a28a42e7
+      decision-gate.mjs: 857f35c89cc03174f2287b2b2064c49b8c56ebd81e1ded9acfda1049730a34b2
       search-evidence.py: c5d79836dc520b71efe00b0815bdc27e75669872bc88bc2a58348de2e1162b86
   motion-effect-adoption:
     role: frontend-engineer

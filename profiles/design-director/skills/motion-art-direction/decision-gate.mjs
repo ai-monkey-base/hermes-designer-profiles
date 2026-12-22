@@ -9,6 +9,8 @@ const stages = ['brief', 'concept', 'preview', 'production'];
 const sourceKinds = new Set(['prompt', 'code', 'figma', 'asset']);
 const codeExtensions = new Set(['.html', '.htm', '.css', '.scss', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.vue', '.svelte']);
 const compositionCriteria = ['composition', 'typography', 'visual', 'mobile', 'references'];
+const conceptVariants = ['a', 'b'];
+const conceptViewports = ['desktop', 'mobile'];
 const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -178,8 +180,9 @@ function checkAcquiredSource(plan, id, source, kind, directory, problems) {
 
 function needsCompositionEvidence(plan) {
   return Object.hasOwn(plan, 'compositionPlan') || plan.decisions.some(decision =>
-    decision?.status === 'specified' && (decision.id === 'composition' ||
-      (decision.id === 'assets' && (decision.impact !== 'secondary' || hasText(selectedSource(decision))))));
+    (decision?.id === 'composition' && (decision.status === 'specified' || decision.impact === 'first-screen')) ||
+    (decision?.id === 'assets' && decision.status === 'specified' &&
+      (decision.impact !== 'secondary' || hasText(selectedSource(decision)))));
 }
 
 function checkCompositionPlan(plan, stage, directory, problems) {
@@ -230,6 +233,94 @@ function checkCompositionPlan(plan, stage, directory, problems) {
   }
   if (composition.mode === 'original' && (adaptsPart || !createsPart)) {
     problems.push('compositionPlan: original requires a new part and can use references');
+  }
+}
+
+function checkFirstScreenPlan(composition, problems) {
+  const { firstScreen, parts } = composition;
+  if (!isRecord(firstScreen) || !Object.keys(firstScreen).length) {
+    problems.push('compositionPlan.firstScreen: map every critical block to a part in A and B');
+    return;
+  }
+  const partsById = new Map((Array.isArray(parts) ? parts : []).filter(isRecord).map(part => [part.id, part]));
+  for (const [block, options] of Object.entries(firstScreen)) {
+    if (!/^[a-z][a-z0-9-]*$/.test(block) || !isRecord(options) ||
+        Object.keys(options).length !== conceptVariants.length) {
+      problems.push(`compositionPlan.firstScreen: ${block} needs a block ID and two variant parts`);
+      continue;
+    }
+    for (const variant of conceptVariants) {
+      const part = partsById.get(options[variant]);
+      const label = `firstScreen ${block}/${variant}`;
+      if (!hasText(part?.target)) {
+        problems.push(`${label}: name the implementation part and exact insertion point`);
+        continue;
+      }
+      if (part.useMode === 'adapt' && ['code', 'figma', 'asset'].includes(part.kind)) {
+        if (!hasText(part.component) || !hasText(part.preserve)) {
+          problems.push(`${label}: name the source component and the trait to preserve`);
+        }
+      } else if (part.useMode === 'original') {
+        if (!Array.isArray(part.checked) || !part.checked.length ||
+            !part.checked.every(item => hasText(item?.source) && hasText(item.reason))) {
+          problems.push(`${label}: cite checked sources and why each did not fit`);
+        }
+      } else {
+        problems.push(`${label}: choose a concrete source or justify original implementation`);
+      }
+    }
+  }
+}
+
+function checkFirstScreenPreview(preview, firstScreen, context, problems) {
+  const { comparisonDigest, comparisonChoice, decisionsDigest, directory } = context;
+  const review = preview?.review;
+  if (!isDigest(comparisonDigest) || preview?.build_sha256 !== comparisonDigest ||
+      review?.build_sha256 !== comparisonDigest || review?.decisionsDigest !== decisionsDigest ||
+      !hasText(preview.probeTask) || !hasText(review.task) || review.task === preview.probeTask) {
+    problems.push('compositionPreview: bind the A/B proof and independent review to the current brief and build');
+    return;
+  }
+  const qa = verifyReferenceFile(preview.qa, directory, 'qa');
+  if (qa?.stage !== 'concept-preview' || qa.qa_status !== 'PASS' || qa.build_sha256 !== comparisonDigest ||
+      qa.review_snapshot?.build_sha256 !== comparisonDigest || !Array.isArray(qa.checks) ||
+      !Array.isArray(qa.review_snapshot.files)) {
+    problems.push('compositionPreview: verify the same-build A/B QA report and snapshot');
+    return;
+  }
+  const files = new Set(qa.review_snapshot.files.map(file => file?.path).filter(hasText));
+  const media = qa.review_snapshot.media?.screenshots;
+  const frameHashes = new Set();
+  for (const variant of conceptVariants) {
+    const verdict = review.variants?.[variant];
+    if (!['ACCEPT', 'REQUEST_CHANGES'].includes(verdict?.verdict)) {
+      problems.push(`compositionPreview: require an independent verdict for ${variant}`);
+      continue;
+    }
+    for (const viewport of conceptViewports) {
+      const key = `concept-${variant}-${viewport}`;
+      const frame = preview.frames?.[variant]?.[viewport];
+      const check = qa.checks.find(item => item?.viewport === viewport && item.status === 'PASS');
+      if (!verifyReferenceFile(frame, directory, 'png') || frameHashes.has(frame?.sha256) ||
+          frame.sha256 !== media?.[key]?.sha256 || frame.sha256 !== verdict.frames?.[viewport] ||
+          check?.concepts?.[variant]?.frame !== key) {
+        problems.push(`compositionPreview: verify distinct QA frame and critic hash for ${key}`);
+      }
+      frameHashes.add(frame?.sha256);
+    }
+    for (const criterion of compositionCriteria) {
+      if (!hasText(verdict.observations?.[criterion])) problems.push(`compositionPreview: ${variant} review ${criterion}`);
+    }
+    for (const [block, options] of Object.entries(firstScreen)) {
+      const evidence = verdict.blocks?.[block];
+      if (!isRecord(evidence) || evidence.part !== options?.[variant] ||
+          !files.has(evidence.file) || !hasText(evidence.observation)) {
+        problems.push(`compositionPreview: ${variant}/${block} needs the planned part, frozen implementation file and visual finding`);
+      }
+    }
+  }
+  if (!conceptVariants.includes(comparisonChoice) || review.variants?.[comparisonChoice]?.verdict !== 'ACCEPT') {
+    problems.push('compositionPreview: the chosen A/B variant must have an ACCEPT verdict');
   }
 }
 
@@ -646,14 +737,30 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
 
   const { briefApproval, conceptApproval, referenceFiles, compositionPreview, ...brief } = plan;
   const decisionsDigest = digest(brief);
-  if (stage !== 'brief' && (!hasEvidence(briefApproval, revision) || briefApproval.decisionsDigest !== decisionsDigest)) {
+  const approvedBrief = hasEvidence(briefApproval, revision) && briefApproval.decisionsDigest === decisionsDigest;
+  const firstScreen = plan.compositionPlan?.firstScreen;
+  if (Object.hasOwn(plan.compositionPlan ?? {}, 'firstScreen')) {
+    checkFirstScreenPlan(plan.compositionPlan, problems);
+    if (retainedLayout || plan.researchScope === 'reuse') {
+      problems.push('compositionPlan.firstScreen: preserved layouts use the journey or adaptation proof');
+    }
+  } else if (newComposition && !retainedLayout && plan.researchScope !== 'reuse' && !approvedBrief) {
+    problems.push('compositionPlan.firstScreen: map critical blocks for the two assembled first screens');
+  }
+  if (stage !== 'brief' && !approvedBrief) {
     problems.push('brief approval: current revision and decision digest must match');
   }
   if (stage === 'preview' || (stage === 'production' &&
       (newComposition || reviewState !== undefined || Object.hasOwn(plan, 'compositionPreview')))) {
-    checkCompositionPreview(compositionPreview, {
-      comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve: retainedLayout, styleRoles,
-    }, problems);
+    if (isRecord(firstScreen)) {
+      checkFirstScreenPreview(compositionPreview, firstScreen, {
+        comparisonDigest, comparisonChoice, decisionsDigest, directory,
+      }, problems);
+    } else {
+      checkCompositionPreview(compositionPreview, {
+        comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve: retainedLayout, styleRoles,
+      }, problems);
+    }
   }
   if (stage === 'production' && (!isDigest(comparisonDigest) || !hasEvidence(conceptApproval, revision) ||
     conceptApproval.decisionsDigest !== decisionsDigest || conceptApproval.comparisonDigest !== comparisonDigest ||

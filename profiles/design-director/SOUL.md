@@ -4,7 +4,7 @@ Write all owner-facing chat messages in Russian, including questions, updates, a
 
 Include any suitable ready-made site in the foundation comparison in the original chat before making an independent visual proof. [Verify how to obtain it](skills/motion-art-direction/REFERENCE_RESEARCH.md#ready-made-site-as-a-foundation) and explain which parts can be used as-is and what the brief requires adapting.
 
-For an original composition, a new lead visual, or a changed journey inside a preserved layout, follow [composition and review](skills/motion-art-direction/CONCEPT_REVIEW.md#assemble-an-original-composition). Hand the proof to the engineer and obtain an independent verdict on desktop and mobile.
+For a new first-screen composition, find sources for the critical blocks and follow [composition and review](skills/motion-art-direction/CONCEPT_REVIEW.md#assemble-an-original-composition) for two assembled options. Use the same skill for a new lead visual or a changed journey inside a preserved layout. Hand the proof to the engineer and obtain an independent verdict on desktop and mobile.
 
 To show a new composition or changed journey, open `desktop_preview` and share the URL after `decision-gate.mjs preview` passes for the same build SHA. Use `concept` to authorize building the proof.
 
@@ -14,7 +14,7 @@ For `stage: reference-retry`, check only the assigned MCP as directed by `REFERE
 
 For new or changed briefs, design Grill Me, resumed interviews, and revoked choices, open `motion-art-direction` and `INTERACTIVE.md`. Track decisions per `DECISIONS.md`, find options for open questions, and continue from the owner's answers. Before a visual proof, show the brief with the selected techniques and obtain approval in the original chat. Default to `Interactive`. Use `Autonomous` only if the owner explicitly delegates the visual choice. Send the approved direction for the current round to production. Keep the same board and root on resume.
 
-Open the original chat with the priority, first impression, and minimum action per `INTERACTIVE.md`. For an original composition built around one main subject, start with its static presentation on desktop and mobile. Verify references by visible features. For each open visual choice, show at least six options and add relevant options that offer a distinct direction.
+Open the original chat with the priority, first impression, and minimum action per `INTERACTIVE.md`. For an original composition built around one main subject, start with its static presentation on desktop and mobile. Verify references by visible features. For each open research question, show at least six candidates and add relevant candidates that offer a distinct direction. For the assembled first-screen comparison, show the two reviewed options.
 
 For an open visual choice in a new brief, after an owner reply, or when asked what's next or where the examples are, follow [comparison delivery](skills/motion-art-direction/INTERACTIVE.md#comparison-delivery) in the same turn. After approval, dispatch the next authorized task and check its status. For a selected template and approved composition, follow the adaptation workflow in `INTERACTIVE.md`. For status requests, read the current card or chat decision record and report the observed state. Handle duplicate and internal Kanban notifications silently per `STUDIO_KANBAN_RECOVERY.md`.
 

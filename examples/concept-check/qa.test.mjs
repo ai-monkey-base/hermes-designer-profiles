@@ -47,13 +47,19 @@ test('concept capture checks four frames and rejects defects before publication'
     const b = { ...frame, ...(font && { fonts: [{ selector: 'h1', family: 'Studio', style: 'normal', weight: 600 }] }) };
     const frames = { 'a-desktop': frame, 'a-mobile': frame, 'b-desktop': b, 'b-mobile': b };
     await writeFile(spec, JSON.stringify({ frames }));
-    return runQa({ build, 'concept-preview': true, 'concept-spec': spec, 'review-sources-root': join(temp, 'review') }, temp);
+    return runQa({
+      build, 'concept-preview': true, 'concept-spec': spec,
+      'review-source': ['a.html', 'b.html'], 'review-sources-root': join(temp, 'review'),
+    }, temp);
   };
-  const positive = await capture();
+  const positive = await capture({ variantCss: 'body { background: #e9e3dd; }' });
   assert.equal(positive.qa_status, 'PASS');
   assert.equal(Object.keys(positive.screenshots).length, 4);
   assert.ok(positive.checks.every(check => check.concepts.b.images[0].natural[0] === 160));
-  assert.equal((await verifyReviewSnapshot(positive.review_snapshot.manifest_path)).manifest.build_sha256, positive.build_sha256);
+  const { manifest } = await verifyReviewSnapshot(positive.review_snapshot.manifest_path);
+  assert.equal(manifest.build_sha256, positive.build_sha256);
+  assert.deepEqual(manifest.files.map(file => file.path), ['a.html', 'b.html']);
+  assert.equal(new Set(Object.values(manifest.media.screenshots).map(frame => frame.sha256)).size, 4);
 
   await writeFile(join(build, 'studio.woff2'), 'broken font bytes');
   for (const [options, expected] of [

@@ -131,7 +131,7 @@ test('a balanced brief cannot skip evidence for a new subject and composition', 
   assert.ok(result.problems.includes('visualIntent: show the subject on desktop and mobile and record the owner response'));
 });
 
-test('a composition assembled from components requires actual sources and a reviewed static preview', t => {
+test('an approved single-proof composition still requires actual sources and its reviewed preview', t => {
   const directory = mkdtempSync(join(tmpdir(), 'studio-composition-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const value = plan();
@@ -154,7 +154,8 @@ test('a composition assembled from components requires actual sources and a revi
     ...context, directory, stage, comparisonDigest, comparisonChoice: 'a', ...extra,
   });
   const brief = run('brief');
-  assert.equal(brief.ok, true, brief.problems.join('\n'));
+  assert.deepEqual(brief.problems, ['compositionPlan.firstScreen: map critical blocks for the two assembled first screens']);
+  // An older brief already had approval for this exact digest before the A/B requirement.
   value.briefApproval = { ...evidence, decisionsDigest: brief.decisionsDigest };
   assert.match(run('concept').problems.join('\n'), /entry: record the acquired source/);
   value.referenceFiles = { entry: {
@@ -208,6 +209,97 @@ test('a composition assembled from components requires actual sources and a revi
   assert.match(show().problems.join('\n'), /typography/);
   writeFileSync(join(directory, mobile.path), tinyPng);
   assert.match(show().problems.join('\n'), /desktop and mobile PNG/);
+});
+
+test('both assembled first screens require per-block sources and reviewed frames from the frozen build', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'studio-first-screen-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const value = plan();
+  const source = 'https://example.test/portrait';
+  value.visualIntent.reviewState = 'feed-to-profile';
+  value.compositionPlan = {
+    mode: 'assemble',
+    direction: 'Одна Luna и два расположения медиа и предложений',
+    firstScreen: { header: { a: 'portrait', b: 'portrait' }, offers: { a: 'offers', b: 'offers' } },
+    parts: [
+      { id: 'portrait', useMode: 'adapt', source, kind: 'code', use: 'Ведущий портрет',
+        component: 'PortraitHeader', preserve: 'Ник и действие у нижнего края', target: '#profile-header' },
+      { id: 'offers', useMode: 'original', use: 'Встреча и заказ с ценой', target: '#offers',
+        reason: 'Готовые блоки рассчитаны на подписки',
+        checked: [{ source: 'https://example.test/plans', reason: 'Цена подписки вместо цены за встречу' }] },
+      { id: 'gallery', useMode: 'reference', source: 'https://example.test/gallery', use: 'Крупный просмотр после клика' },
+    ],
+  };
+  const run = (stage, comparisonChoice = 'a') => validateDecisions(value, {
+    ...context, directory, stage, comparisonDigest, comparisonChoice,
+  });
+  value.compositionPlan.firstScreen.header.b = 'gallery';
+  assert.match(run('brief').problems.join('\n'), /header\/b.*insertion point/);
+  value.compositionPlan.parts[2].target = '#viewer';
+  assert.match(run('brief').problems.join('\n'), /header\/b.*concrete source/);
+  value.compositionPlan.firstScreen.header.b = 'portrait';
+  const [checked] = value.compositionPlan.parts[1].checked;
+  value.compositionPlan.parts[1].checked = [];
+  assert.match(run('brief').problems.join('\n'), /offers\/a.*checked sources/);
+  value.compositionPlan.parts[1].checked = [checked];
+  const brief = run('brief');
+  assert.equal(brief.ok, true, brief.problems.join('\n'));
+  value.briefApproval = { ...evidence, decisionsDigest: brief.decisionsDigest };
+  assert.match(run('concept').problems.join('\n'), /portrait: record the acquired source/);
+  value.referenceFiles = { portrait: {
+    kind: 'code', source, rights: 'Local test fixture', approval: evidence,
+    ...writeArtifact(directory, 'portrait.html', Buffer.from('<header>Luna</header>')),
+  } };
+  assert.equal(run('concept').ok, true, run('concept').problems.join('\n'));
+
+  const frames = {};
+  const screenshots = {};
+  const variants = {};
+  const files = [];
+  for (const variant of ['a', 'b']) {
+    frames[variant] = {};
+    const file = writeArtifact(directory, `${variant}.html`, Buffer.from(`<main>${variant}</main>`));
+    files.push(file);
+    for (const viewport of ['desktop', 'mobile']) {
+      const key = `concept-${variant}-${viewport}`;
+      const png = Buffer.concat([tinyPng, Buffer.from(key)]);
+      frames[variant][viewport] = screenshots[key] = writeArtifact(directory, `${key}.png`, png);
+    }
+    variants[variant] = {
+      verdict: 'ACCEPT',
+      frames: { desktop: frames[variant].desktop.sha256, mobile: frames[variant].mobile.sha256 },
+      observations: { composition: 'Портрет ведёт к офферу', typography: 'Ник и цена читаются',
+        visual: 'Лицо открыто', mobile: 'Оба блока видны', references: 'Сохранили действие у края' },
+      blocks: {
+        header: { part: 'portrait', file: file.path, observation: 'Ник и действие остались у края на обоих кадрах' },
+        offers: { part: 'offers', file: file.path, observation: 'Цена и действие читаются на обоих кадрах' },
+      },
+    };
+  }
+  const qa = writeArtifact(directory, 'qa.json', Buffer.from(JSON.stringify({
+    stage: 'concept-preview', qa_status: 'PASS', build_sha256: comparisonDigest,
+    checks: ['desktop', 'mobile'].map(viewport => ({
+      viewport, status: 'PASS', concepts: { a: { frame: `concept-a-${viewport}` }, b: { frame: `concept-b-${viewport}` } },
+    })),
+    review_snapshot: { build_sha256: comparisonDigest, files, media: { screenshots } },
+  })));
+  value.compositionPreview = {
+    build_sha256: comparisonDigest, probeTask: 't_probe', qa, frames,
+    review: { task: 't_review', build_sha256: comparisonDigest, decisionsDigest: brief.decisionsDigest, variants },
+  };
+  assert.equal(run('preview').ok, true, run('preview').problems.join('\n'));
+  value.conceptApproval = { ...evidence, decisionsDigest: brief.decisionsDigest, comparisonDigest, choice: 'a' };
+  assert.equal(run('production').ok, true, run('production').problems.join('\n'));
+  variants.b.verdict = 'REQUEST_CHANGES';
+  assert.equal(run('preview').ok, true, run('preview').problems.join('\n'));
+  assert.match(run('preview', 'b').problems.join('\n'), /chosen A\/B variant/);
+  variants.b.blocks.header.file = 'unpublished.html';
+  assert.match(run('production').problems.join('\n'), /b\/header.*frozen implementation/);
+  variants.b.blocks.header.file = 'b.html';
+  variants.b.frames.mobile = frames.a.mobile.sha256;
+  assert.match(run('preview').problems.join('\n'), /concept-b-mobile/);
+  delete variants.b;
+  assert.match(run('preview').problems.join('\n'), /independent verdict for b/);
 });
 
 test('reuse cannot bypass composition review when the main asset or registration flow changes', t => {
