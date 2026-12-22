@@ -823,6 +823,29 @@ test('MotionSites is required for full discovery and the active motion compariso
   assert.ok(display().problems.includes('motion: missing motionsites.ai/designs'));
 });
 
+test('a ready composition can be shown while a separate motion choice awaits research', () => {
+  const value = plan();
+  value.researchScope = 'focused';
+  const composition = value.decisions.find(item => item.id === 'composition');
+  const motion = value.decisions.find(item => item.id === 'motion');
+  composition.status = 'open';
+  composition.searches.push(search('motionsites.ai', 'designs', 'creator profile layout'));
+  motion.status = 'open';
+  motion.searches = [];
+
+  const interview = prepareInterview(value, context, ['composition'], '/tmp');
+  assert.equal(interview.ok, true, interview.problems.join('\n'));
+  for (const candidate of composition.candidates) {
+    assert.ok(interview.message.includes(candidate.preview));
+  }
+  for (const ids of [['motion'], ['composition', 'motion']]) {
+    const result = prepareInterview(value, context, ids, '/tmp');
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.includes('motion: missing motionsites.ai/designs'));
+  }
+  assert.ok(check(value).problems.includes('motion: awaiting a decision'));
+});
+
 test('a secondary motion question needs six previews before it can be shown', () => {
   const value = plan();
   const motion = value.decisions.find(item => item.id === 'motion');

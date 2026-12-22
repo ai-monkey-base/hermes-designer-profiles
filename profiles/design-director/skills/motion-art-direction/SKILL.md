@@ -5,7 +5,7 @@ description: Run design interviews, research options for open decisions, and ver
 
 # Design interviews and art direction
 
-For a new or changed brief, resumed interview, or revoked choice, follow [interview and approvals](INTERACTIVE.md) and maintain the [decision record](DECISIONS.md).
+For a new or changed brief, resumed interview, missing examples, or revoked choice, follow [interview and approvals](INTERACTIVE.md) and maintain the [decision record](DECISIONS.md). For an open visual choice, [deliver the comparison](INTERACTIVE.md#comparison-delivery) in the current turn.
 
 For site foundations and components, use [catalog research](REFERENCE_RESEARCH.md). For an original composition from existing parts, a new lead visual, or `stage: concept-decision`, follow [composition and early review](CONCEPT_REVIEW.md). Prepare inputs as follows.
 

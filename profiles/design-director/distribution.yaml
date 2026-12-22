@@ -1,5 +1,5 @@
 name: design-director
-version: "0.4.64"
+version: "0.4.66"
 hermes_requires: ">=0.23.6"
 description: "Chooses the site direction and hands off the brief through Kanban."
 distribution_owned:

@@ -422,7 +422,8 @@ function checkCoverage(plan, problems, presented = [], requireMotionSites = true
   const decisions = plan.decisions;
   const searches = decisions.flatMap(decision => {
     if (!isRecord(decision) || ['specified', 'retained', 'not_applicable'].includes(decision.status)) return [];
-    const entries = catalogueSearches(decision, plan, problems);
+    const awaitingSeparateInterview = presented.length > 0 && decision.status === 'open' && !presented.includes(decision.id);
+    const entries = catalogueSearches(decision, plan, awaitingSeparateInterview ? [] : problems);
     if (!entries.length && (decision.id === plan.mainDecision || decision.status !== 'open' || presented.includes(decision.id))) {
       problems.push(`${decision.id}: record a verified catalogue search`);
     }
