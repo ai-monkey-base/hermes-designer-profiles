@@ -1,7 +1,7 @@
 name: design-critic
-version: "0.4.20"
+version: "0.4.21"
 hermes_requires: ">=0.23.6"
-description: "Смотрит PNG реальной сборки и принимает независимое решение."
+description: "Reviews PNGs from the actual build and issues an independent verdict."
 distribution_owned:
   - SOUL.md
   - config.yaml

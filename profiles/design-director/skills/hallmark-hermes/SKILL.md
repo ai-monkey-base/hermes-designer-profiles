@@ -1,11 +1,11 @@
 ---
 name: hallmark-hermes
-description: Применяй текстовые методы Hallmark к концепции в карточке, которая явно назначает этот Skill.
+description: Apply Hallmark writing methods to concept work when the card explicitly assigns this skill.
 ---
 
-## Применение в дизайн-студии
+## Use in Design Studio
 
-В карточке директора применяй Hallmark к концепции и критериям. Выдай утверждённые PRODUCT.md и DESIGN.md по контракту роли, затем назначь реализацию инженеру.
+Apply Hallmark to the concept and criteria in the director card. Publish approved `PRODUCT.md` and `DESIGN.md` under the role contract, then assign implementation to the engineer.
 
 
 # Hallmark — Hermes Adapter

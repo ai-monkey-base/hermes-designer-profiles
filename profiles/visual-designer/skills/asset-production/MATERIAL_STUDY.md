@@ -1,6 +1,6 @@
-# Проба материала 3D
+# 3D material study
 
-1. Выбери объект и слой из брифа. Запиши исходник геометрии, единицы, размеры и назначение каждого подвижного слоя. Приложи читаемую схему размеров и укажи, где масштаб учебный.
-2. Сравни A/B при одинаковых геометрии, камере, свете и окружении. Меняй одну характеристику, которую зритель должен различить, например шероховатость. Если нужен другой ракурс, вынеси его в отдельный кадр, чтобы не смешивать вклад камеры и материала.
-3. Подготовь PNG пары и мобильный poster с согласованным кадрированием. В `ASSETS.md` укажи камеру, освещение/окружение, main/static, бюджет текстур, источники и признаки idle или reduced motion. Сверь мобильное отображение и статичную схему при отсутствии WebGL. Приложи неизменённый `build_sha256`, чтобы критик мог сопоставить сравнение с актуальным рендером.
-4. Опубликуй пакет через текущую квитанцию `receipt.json`. Готовый путь для сцены B5 лежит в `examples/technology/material-study/README.md` checkout студии. Отдай четыре опубликованных PNG, `ASSETS.md`, результаты сравнения и путь к QA. Для review-only карточки сверяй уже опубликованный пакет без пересборки.
+1. Select the object and layer from the brief. Record the geometry source, units, dimensions, and purpose of each moving layer. Include a legible dimension diagram and mark illustrative scales.
+2. Compare A/B with identical geometry, camera, light, and environment. Change one property the viewer must distinguish, such as roughness. Use a separate frame for any additional angle to isolate camera and material effects.
+3. Prepare the PNG pair and a mobile poster with the agreed crop. In `ASSETS.md`, record camera, light/environment, main/static, texture budget, sources, and idle or reduced-motion markers. Verify mobile presentation and the static diagram without WebGL. Include the unchanged `build_sha256` so the critic can tie the comparison to the current render.
+4. Publish using the current `receipt.json`. See `examples/technology/material-study/README.md` in the Studio checkout for the B5 workflow. Deliver four published PNGs, `ASSETS.md`, comparison results, and the QA path. For a review-only card, verify the published package without rebuilding.

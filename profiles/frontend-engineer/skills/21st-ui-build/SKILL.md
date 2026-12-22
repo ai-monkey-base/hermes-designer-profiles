@@ -1,6 +1,6 @@
 ---
 name: 21st-ui-build
-description: Применяй для назначенной карточки 21st с подтверждённым доступом к каталогу.
+description: Implement assigned 21st cards with confirmed catalog access.
 ---
 
 # Build project-aware UI

@@ -1,11 +1,11 @@
 ---
 name: design-taste-frontend-v1
-description: Применяй классические ориентиры Taste к концепции в карточке, которая явно назначает этот Skill.
+description: Apply Taste design principles to concept work when the card explicitly assigns this skill.
 ---
 
-## Применение в дизайн-студии
+## Use in Design Studio
 
-В Studio применяй только критерии композиции, плотности, типографики и цвета из раздела 3. Сохрани стек и требования брифа, включая reduced motion. Ниже — справочный материал оригинала. Передай утверждённый бриф инженеру для реализации.
+Use only the composition, density, typography, and color criteria in section 3. Preserve the stack and brief requirements, including reduced motion. The original reference follows. Hand the approved brief to the engineer for implementation.
 
 
 # High-Agency Frontend Skill

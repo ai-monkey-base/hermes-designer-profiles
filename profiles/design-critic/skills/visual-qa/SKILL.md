@@ -1,42 +1,42 @@
 ---
 name: visual-qa
-description: Применяй для независимой проверки frontend-сборки по PNG и браузерному QA или самостоятельной серии иллюстраций по превью пакета.
+description: Independently review a frontend build from PNGs and browser QA, or an illustration series from package previews.
 ---
 
-# Независимая визуальная проверка
+# Independent visual QA
 
-## Раннее ревью
+## Early review
 
-Для `stage: concept-review` сверь хеш, стадию `concept-preview` и четыре опубликованных PNG. Через `read_media_file` сравни A/B на desktop и mobile. Для `stage: adaptation-review` проверяй принятый вариант по снимку адаптации, используя старый снимок как контроль. Сопоставь каждый видимый критерий из брифа с конкретным кадром и шириной. Проверь доминанту, действие, свет, качество материала и мобильное кадрирование. Пройденный layout QA допускает `REQUEST_CHANGES` за слабый материал или неясное состояние. Для каждого проверяемого варианта дай `ACCEPT` или `REQUEST_CHANGES` с наблюдением, адресом кадра и правкой. При отсутствии обязательного доказательства вызови `kanban_block`.
+For `stage: concept-review`, verify the hash, `concept-preview` stage, and four published PNGs. Compare A/B on desktop and mobile via `read_media_file`. For `stage: adaptation-review`, check the accepted option in the adaptation snapshot and use the previous snapshot as the control. Map each visible brief criterion to a specific frame and width. Check the focal point, action, lighting, material quality, and mobile crop. Weak material or unclear states can warrant `REQUEST_CHANGES` even with passing layout QA. For each option, give `ACCEPT` or `REQUEST_CHANGES` with an observation, frame location, and fix. If required evidence is missing, call `kanban_block`.
 
-Для `stage: composition-review` открой два полноразмерных PNG из манифеста. Ту же проверку проведи для каждого A/B новой композиции. Сопоставь кадры с картой выбранных частей и наблюдений по их исходным состояниям. Оцени пять критериев:
+For `stage: composition-review`, open the two full-size PNGs from the manifest. Apply the same check to each A/B variant of a new composition. Compare the frames to the selected-part map and observations about the original states. Judge five criteria.
 
-- `composition` — доминанта, порядок внимания и согласованность сетки и плотности между частями.
-- `typography` — читаемость реальных подписей, иерархия, расстояние между буквами и переносы.
-- `visual` — сила главного образа или UI-блока, различимость его важных деталей и связь с продуктом.
-- `mobile` — порядок действия и образа, сохранение ключевых деталей и свободное место для текста.
-- `references` — какие обещанные свойства перенесены, чем обоснованы отклонения и как части работают вместе.
+- `composition` — focal point, attention order, and consistency of grid and density across parts.
+- `typography` — readability of actual labels, hierarchy, letter spacing, and wrapping.
+- `visual` — strength of the lead visual or UI block, visibility of important details, and relevance to the product.
+- `mobile` — order of action and imagery, preservation of key details, and room for text.
+- `references` — which promised features carried over, why any deviations are justified, and how the parts work together.
 
-Для каждого критерия назови элемент и видимый результат на кадре. Любой существенный дефект в этих критериях даёт `REQUEST_CHANGES` с конкретной правкой. Успешный браузерный сценарий служит доказательством работы действий. Качество композиции оценивай по изображениям.
+For each criterion, name the element and visible result in the frame. Return `REQUEST_CHANGES` with a specific fix for any material defect. Use passing browser journeys as evidence that actions work. Judge composition from the images.
 
-Если бриф задаёт `reviewState`, проверь кадры соответствующего действия на desktop и mobile из манифеста инженера. Для регистрации оцени различимость путей, размеры и переносы подписей, фокус и расположение нового способа входа. Для сохранённой композиции сравни с исходными кадрами и проверь заявленный компонент и точку встраивания по опубликованному исходнику или браузерному доказательству. Запиши результат в `observations.preservation`. При подмене сохраняемой части верни `REQUEST_CHANGES`.
+If the brief sets `reviewState`, check desktop and mobile frames of that action from the engineer's manifest. For sign-up, check whether paths are distinguishable, label sizes and wrapping, focus, and placement of the new sign-in method. For a preserved composition, compare against the original frames and verify the specified component and insertion point from published source or browser evidence. Record the result in `observations.preservation`. Return `REQUEST_CHANGES` if a preserved part was substituted.
 
-При `styleRoles` сверь `styleMatches` в QA текущей сборки и сравни исходную форму с новым состоянием бок о бок. По кадрам проверь плотность, поля карточки, переносы, расположение основного действия и лишние декоративные элементы. За заметное расхождение верни `REQUEST_CHANGES` с элементом и размером кадра.
+When `styleRoles` is set, verify `styleMatches` in current-build QA and compare the original form with the new state side by side. Check density, card padding, wrapping, primary action placement, and unnecessary decoration in the frames. Return `REQUEST_CHANGES` for visible discrepancies and name the element and viewport.
 
-При наличии движения сопоставь критерии с фазами ключевого жеста и браузерным QA того же SHA. Чтение исходников относится к аудиту по явно заданному критерию.
+For motion, map criteria to phases of the main gesture and browser QA for the same SHA. Read source for an audit when a criterion explicitly requires it.
 
-Заверши обычным `kanban_complete`. В `metadata.concept_review` передай `build_sha256`, `preferred` (`a`, `b` или `null`), `variants` с ключами проверенных вариантов и полями `verdict`, `observations`. Для сравнения обязательны оба ключа. `preferred` ссылается только на `ACCEPT`. Для адаптации укажи объём локального допуска.
+Complete with `kanban_complete`. In `metadata.concept_review`, include `build_sha256`, `preferred` (`a`, `b`, or `null`), and `variants` keyed by reviewed option with `verdict` and `observations`. Comparisons require both keys. Set `preferred` only to an `ACCEPT` option. For adaptation, state the scope of local approval.
 
-Для новой композиции передай `decisionsDigest` из карточки и для каждого варианта добавь `frames: {desktop, mobile}` с SHA-256 открытых PNG из манифеста. В `observations` запиши объект с пятью ключами критериев выше.
+For a new composition, include the card's `decisionsDigest`. For each option, add `frames: {desktop, mobile}` with the manifest SHA-256 values of the PNGs you opened. Set `observations` to an object with the five criteria above.
 
-## Чтение снимка
+## Read the snapshot
 
-В managed worker используй `review-files-scoped`. Возьми `metadata.review_snapshot.manifest_path` из результата производителя. Начни с `review_parts/index.json` и `qa_parts/index.json` рядом с манифестом, если они опубликованы. Сверь SHA кандидата. Если индекс содержит `pages`, читай каждую страницу отдельно, затем перечисленные в ней части по одной. Для движения аналогично читай `motion_spec_parts` и `gesture_parts`, если они опубликованы. Для старого компактного снимка читай оригинал, когда он доступен целиком. При отсутствии нужного файла или обрезанном ответе укажи точный путь в `kanban_block` и попроси подготовить входы по README. Кадры открывай по одному из списка проверяемых состояний.
+Use `review-files-scoped` in managed workers. Get `metadata.review_snapshot.manifest_path` from the producer result. Start with any published `review_parts/index.json` and `qa_parts/index.json` next to the manifest. Verify the candidate SHA. If an index lists `pages`, read each page separately, then each part it lists. For motion, apply the same procedure to any published `motion_spec_parts` and `gesture_parts`. For older compact snapshots, read the original when it fits in one response. If a file is missing or a result is truncated, name the exact path in `kanban_block` and request the inputs described in the README. Open frames one at a time from the review state list.
 
-## Ревью сборки
+## Build review
 
-1. Сопоставь фактические PNG с критериями из карточки. В сайте проверь композицию, типографику, порядок внимания, читаемость и работу изображения рядом с текстом и основным действием. Назови конкретный элемент, состояние и размер кадра. Учти контраст, фокус, адаптивность и reduced motion по доступным доказательствам.
-2. Для motion-сайта по desktop/mobile PNG назови доминанту, видимое действие и одну особенность, связывающую образ с продуктом. Если композиция сбивает порядок внимания или обещанная сцена теряет связь с действием, адресуй `REQUEST_CHANGES` роли, которая может исправить конкретный кадр.
-3. Для серии сверь палитру, свет, масштаб и приём иллюстрации. Сюжеты должны различаться по смыслу, а ключевые детали сохраняться в согласованном мобильном кадрировании. Для самостоятельного пакета смотри PNG из результата одной карточки визуального дизайнера.
-4. При дефекте изображения из пакета на сайте сопоставь кадр сборки с PNG того же web-файла и кадрирования из карточки `visual_card_id`. Если дефект виден в превью файла, адресуй его визуальному дизайнеру. Если файл читается в превью, а дефект появляется в интерфейсе, адресуй его инженеру с тем же пакетом. При нехватке сопоставимых кадров запроси их через `kanban_block`. Для сайта с готовыми материалами возвращай исправления в пределах утверждённого материала инженеру. Решение о замене материала или направления передай директору.
-5. Укажи наблюдение по кадру, ожидаемый результат и способ повторной проверки. Свяжи вердикт с проверенным хешем сайта или ID пакета.
+1. Compare actual PNGs to the card criteria. For a site, check composition, typography, attention order, readability, and how imagery works alongside text and the primary action. Name the element, state, and viewport. Use available evidence for contrast, focus, responsiveness, and reduced motion.
+2. For a motion site, identify the focal point, visible action, and one feature linking the visual to the product in desktop and mobile PNGs. If the composition disrupts attention order or the promised scene loses its link to the action, send `REQUEST_CHANGES` to the role that can fix the affected frame.
+3. For an illustration series, check palette, lighting, scale, and technique. Scenes must convey different ideas and retain key details in the approved mobile crop. For a standalone package, use PNGs from one visual designer card.
+4. For a package image defect in a site, compare the build frame to the same web file and crop in the `visual_card_id` preview PNG. If the defect appears in the file preview, assign it to the visual designer. If it appears only in the interface, assign it to the engineer with the same package. Request comparable frames with `kanban_block` if needed. For a site with ready-made material, assign fixes within the approved material to the engineer. Route material or direction changes to the director.
+5. Give a frame-based observation, expected result, and retest method. Tie the verdict to the reviewed site hash or package ID.

@@ -1,11 +1,11 @@
 ---
 name: 21st-ui-explore
-description: Сравни визуальные направления по референсам 21st в назначенной карточке директора с доступом к каталогу.
+description: Compare visual directions using 21st references for an assigned director card with catalog access.
 ---
 
-# 21st Explore для директора
+# 21st Explore for the director
 
-1. Возьми цель, стек, содержимое и ограничения из утверждённых документов проекта. Если уже есть `.21st/design.json` или `.21st/DESIGN.md`, прочитай их как дополнительные референсы.
-2. Используй нативный `find` с поисковым запросом для компонентов и секций сайтов. Если доступная схема объявляет `search` или `search_sites`, используй объявленный поиск. Проверь допуск по `REFERENCE_RESEARCH.md` из `motion-art-direction`.
-3. Сравни три направления по двум существенным признакам, например иерархии, плотности или расположению основного действия. По каждому укажи публичный URL, наблюдение по реальному кадру и решение, которое можно применить в проекте.
-4. В Interactive передай варианты владельцу. В Autonomous выбери вариант и обоснуй его. Запиши выбранное направление в `DESIGN.md` и выдай реализацию инженеру через Kanban.
+1. Read the goal, stack, content, and constraints from the approved project documents. Use any existing `.21st/design.json` or `.21st/DESIGN.md` as additional references.
+2. Search components and site sections with native `find`. If the available schema advertises `search` or `search_sites`, use the advertised search. Check eligibility per `REFERENCE_RESEARCH.md` in `motion-art-direction`.
+3. Compare three directions on two relevant criteria, such as hierarchy, density, or primary action placement. For each, give a public URL, an observation from a rendered frame, and a technique the project can use.
+4. In Interactive, present the options to the owner. In Autonomous, choose one and explain the choice. Record the chosen direction in `DESIGN.md` and assign implementation through Kanban.

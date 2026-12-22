@@ -1,6 +1,6 @@
 ---
 name: web-design-guidelines
-description: Применяй к назначенному аудиту исходников в соответствующей роли.
+description: Use for an assigned source audit in the relevant role.
 ---
 
 # Web Interface Guidelines

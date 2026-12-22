@@ -1,6 +1,6 @@
 ---
 name: vercel-react-best-practices
-description: Применяй к назначенному аудиту исходников в соответствующей роли.
+description: Use for an assigned source audit in the relevant role.
 ---
 
 # Vercel React Best Practices

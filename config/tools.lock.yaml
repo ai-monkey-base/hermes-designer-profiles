@@ -30,30 +30,30 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/frontend-design-implementation
     files:
-      SKILL.md: 0ea92a08ab1ce51793bc1bac63fe1e9061f6c698d686cf849e3e0451698e4b6f
+      SKILL.md: 87391b0d3ae0474039470eb67d5e28cbb9092c71dba14d3b162674575cecf381
   visual-qa:
     role: design-critic
     activation: kanban-skill
     source: profiles/design-critic/skills/visual-qa
     files:
-      SKILL.md: 8bc6502d51d5ceb59a0de67dbeba9df5aeaf24ef5acb572022c2556c640be410
+      SKILL.md: 0e6152a00141dd112e0c8667fdae198e405db2f1ea65955576dbf00cff463cde
   asset-production:
     role: visual-designer
     activation: kanban-skill
     source: profiles/visual-designer/skills/asset-production
     files:
-      SKILL.md: 690b4b13476e28ba84fc693b90fc6dddc3bc5d1058877411288c03ada9b239e2
-      MATERIAL_STUDY.md: 89a4cb0f476dee81f276534e5ec724f45d76b2221189f229770934e2a1ab82f3
-      IMAGE_SERIES.md: 33efe9a471d88e9b160ca07456ce51a67bb5d01b667bdc4520365e70cfa87395
+      SKILL.md: c38467bc634acf1f637b94503977080f4e1e9196c9951f5f06c82c670cec0073
+      MATERIAL_STUDY.md: caa05e9bcfd6770a454d3e71bd087d9e80ef9fb265c0ddb583ca72907e8165c5
+      IMAGE_SERIES.md: 03025ae9c1533cf252d281bdec1db2c185417f7449f983f2b559f468db1fccb1
   hallmark-hermes:
     role: design-director
     activation: kanban-skill
     source: https://github.com/thanhtantran/hallmark-hermes
     revision: e14088d3a832e84bb76c7fe4ff3b3bc438bd1a71
     license: MIT
-    tree_sha256: 07bd6bb1895be483053bde573ddb60627a9df72b930a8b81c397eca569c42570
+    tree_sha256: 06f33de96620ad5337eff78f75d34fb06ae05179c0c2a18ffaa8deb556bd7db8
     files:
-      SKILL.md: cc156ca5f9e96bd74f6bd0a0013b74dee5a54bb25e63db2a4facdc532cd9beec
+      SKILL.md: 69803e8d84f04b7987338563bdb29249335444a5573fa4d02b85c75d8625af2a
       LICENSE: 06088a8b94598626f27612dea42300154bf7be967c85d9d3eee4490cb056af7d
   design-taste-frontend-v1:
     role: design-director
@@ -62,9 +62,9 @@ skills:
     revision: 5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305
     license: MIT
     variant: classic-art-direction
-    tree_sha256: dc78e1c6d0978d1fc49c712168a92bfe288ecddcc0ccf15389da108c485c4f1d
+    tree_sha256: 16c559742d67c86e8417ffafa44258787c3139d17decf066a7241fc1afdb0cb9
     files:
-      SKILL.md: f3974b14cb27321b74a104bded2e4e410d9f5684196137321d5c571060211dfd
+      SKILL.md: 357b5b9598ec95d1f1ebdd2068073b193d6d528e83b79848bcc6f4af4b46283a
       LICENSE: 4575a543ab88dad12ccea7d97e563d0bce5b448b06072e65d3264497dad326df
   ui-ux-pro-max:
     role: design-director
@@ -72,9 +72,9 @@ skills:
     source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
     revision: a3cceff753ff78e86908584bf1c36e4fb4365b
     license: MIT
-    tree_sha256: 70737354c9d2c97783d06330d20c32dd261518d8ad3af6235519f1d10f489988
+    tree_sha256: 959d01e61b422e642a363b5d15a77f7f91c21251292ac30cb05cf66aafddfb41
     files:
-      SKILL.md: 6bec2ea9b831a08fa973ad3ac5fdf585d483b7e7e6447cc32000991609f518d4
+      SKILL.md: cc61e8a8bc440829ae14d6ed4e0533f035c49d4497af328d028efc76490becad
       LICENSE: 738f69dfa83db5c347c678fb9d90e560877059f0de93a327c39001bff92dc014
   21st-ui-reference:
     role: design-director
@@ -82,9 +82,9 @@ skills:
     source: https://github.com/21st-dev/skill
     revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
     license: Apache-2.0
-    tree_sha256: 4024feafc4a5b09701521a11d8a0e73bebf738fe228485608d71da21db2b6566
+    tree_sha256: b2c06a3402999e707edf8ede92bd3ed71d070020be641ff4c5a3b627c7e265c0
     files:
-      SKILL.md: 4f29cea048948e2d953924da6a0b950dfde7fe24f82bcc4b3580c790225dab26
+      SKILL.md: 71db2b477603e0f9fa3aaae37a1443e70e7c667765d83394af80996967f8f670
       LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
   21st-ui-explore:
     role: design-director
@@ -92,9 +92,9 @@ skills:
     source: https://github.com/21st-dev/skill
     revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
     license: Apache-2.0
-    tree_sha256: 8b4a2f1e4dbd7316d9bf601fea6fb21a4ca7cbedc4141354553d0538b63d33e5
+    tree_sha256: 8cbb5dc0a1a9abb8a67b4aec4357fd3616ebced887c9499db453af9899e387ae
     files:
-      SKILL.md: 5bb70a1fb1db62467a3017368041280468a16ffdc1f8ca52684e8d871de72ad5
+      SKILL.md: 83a9a470622b9792d6cab48fb6bb853bd3bd689da9cab4f3ffdbb538563ee44b
       LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
   21st-ui-build:
     role: frontend-engineer
@@ -102,9 +102,9 @@ skills:
     source: https://github.com/21st-dev/skill
     revision: 52e87d817408de4b3cac50e75430cf949ffe06ca
     license: Apache-2.0
-    tree_sha256: 98fee15f1338e5c0ecfdbacabf7026e0f83981407bb0479c4473dc74ce5c192f
+    tree_sha256: eb82a03e6853facfe8650bcd26e9d637b3c40eff2231443968035bc82b7f69dd
     files:
-      SKILL.md: 621f2b3ff83afe57d09d555dadf10a165faa1f10a1896593fde55e991b63b589
+      SKILL.md: db8ac66ffbfe3e3a7298535676a115f7f0985bbf20722036a6212799dd1fc6af
       LICENSE: ac17c29e5529b0d977b8521353838c06c46f814d83de12da221418d62102de6f
   hairline-create:
     role: visual-designer
@@ -132,18 +132,18 @@ skills:
     source: https://github.com/vercel-labs/agent-skills
     revision: 5a37a6329fbad3666c3207392a6a7c0110e92efb
     license: MIT
-    tree_sha256: 1f9be7e2e951c8ae99e48402b7008b181460b6a235cf02d5279c445d458b0b22
+    tree_sha256: aed275c49fefd59409946fe3437af151222ac3783d8be89ebfb80e2c6773647b
     files:
-      SKILL.md: 86caea67f709b7fff55284aef003e9f6918bf16c8f5e7f1b04c46515881e08c6
+      SKILL.md: df4a0a5551a8260c9bae788ed8bd944257afdb1adee013cb81d76d498e70cde2
   web-design-guidelines:
     role: design-critic
     activation: kanban-skill
     source: https://github.com/vercel-labs/agent-skills
     revision: 5a37a6329fbad3666c3207392a6a7c0110e92efb
     license: MIT
-    tree_sha256: 33c9d8a28bddbafbd633704d0e971ee863c3d131b616579dadeffd2b3df8cbab
+    tree_sha256: 9352a3719c9692dde8e589f80fd14932d5f43a5b09d696938abf5760b2ab40e0
     files:
-      SKILL.md: 2c6bc3b1b09ec896f824cef5b06454ee4d111f2562803880fe0ac4e3ce9251a0
+      SKILL.md: 7878ac1cb48e4e2bfa4b041ff4fe108372fbaa139f41604e6da2da25eb80fccf
       LICENSE: 6cd1609c9c12233507cdd2ce0d32e9a721e3c27494951be06b90090deeeb7af2
   emil-design-eng:
     role: frontend-engineer
@@ -202,9 +202,9 @@ skills:
     revision: f2a50de0df80919bea4a498af1c7d2b38bce5ebf
     license: MIT
     variant: studio-read-only
-    tree_sha256: 84b3f7d2508fab94481b2e817c6121a0a9959664a497643f0dcd7c881ded3037
+    tree_sha256: e50283a1434b3e1559767f878cf534c984d01f39cfe1fcc4b2c5a26c4bf5767b
     files:
-      SKILL.md: 233bc6c288378e05abcf27f229c67c221e8cc6d5808399fd06dc998f147695df
+      SKILL.md: 34cea44a2b702a73731d958351bf52d252bbb144890deeba917bfee07fef0b38
       LICENSE: 4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b
   impeccable-critique:
     role: design-critic
@@ -213,9 +213,9 @@ skills:
     revision: a4be6920a90d3ae8ac2e25fbc8e8395e99bbb329
     license: Apache-2.0
     variant: studio-read-only
-    tree_sha256: 417f22804e404836fac852aa0a938eb5c4f9821578b3b307a63e1dc156e86ef2
+    tree_sha256: f4c1258701296d5e7303692d9ccfc67a7486090ad790e7967a533a10b7952aca
     files:
-      SKILL.md: 42a5932079e53011c7b3ee069412eba1416bf3fe35ac15419029d55407704633
+      SKILL.md: d1df7b3da62627d7ddbe7397d76c47bc42bcf3b0e0143a70da5f3ebb59f0f503
       LICENSE: 02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
       NOTICE.md: 01bf53e5d24d64e19e9e1c33b24c37cef0d314323df7bf678c6ba22d4528a115
   hallmark-audit:
@@ -225,9 +225,9 @@ skills:
     revision: e14088d3a832e84bb76c7fe4ff3b3bc438bd1a71
     license: MIT
     variant: studio-read-only
-    tree_sha256: 7983b79bb7cf8d3318db0706f5cab7e637bbfa42bdbc9b22c256542777b2239c
+    tree_sha256: 90d5fd26fecade2f994599187ee3707cd9aa47a41084975121da83058860e236
     files:
-      SKILL.md: 9bfcf6ef9eee958e6e995dec78732a328dc87f910bbc454f18573a2bcd24f45b
+      SKILL.md: 8168b640ff1741e753e365a64003c447e4898630719194f411a482b2ec30406b
       LICENSE: 06088a8b94598626f27612dea42300154bf7be967c85d9d3eee4490cb056af7d
   impeccable:
     role: frontend-engineer
@@ -248,20 +248,20 @@ skills:
     revision: a3ba5d44947e53034ac124f728e20b3b5b20e53f
     license: MIT
     variant: studio-pinned-cli
-    tree_sha256: e47f76f10178983055ec01ea9001e5112bec4c4026b9b39de51ddfcc66f51a28
+    tree_sha256: f82e6066ab046d758eb59fb568010c8f71ef2199fa26f00d85163f8c7e638872
     files:
-      SKILL.md: 35d162ca41afeb759fab4947e01f37abffec5ed712c99151c0a2629c4061c0dc
+      SKILL.md: c718afa6060a1f212c0dd7c5f7c0473c5b6936e5a47ffd4fd51bcc328907e67d
       LICENSE.md: 1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
   motion-art-direction:
     role: design-director
     activation: kanban-skill
     source: profiles/design-director/skills/motion-art-direction
     files:
-      SKILL.md: bea6576256e2dea9577cf815d0da4eb8f1ace0f01d4b8a86f6dfd88def134746
-      CONCEPT_REVIEW.md: 611572c47fa301c5f3553f38d8efdbf2196315196c5253327ad46de82b61f973
-      INTERACTIVE.md: de27c742d3590bd791d8df72fe5906eb9defde51419f72cbd9c56afb5323b65d
-      REFERENCE_RESEARCH.md: e71c80ae53ad78edd90d69b065487ef0498cb688b1d237399b75a078bae90967
-      DECISIONS.md: 4d1c1cefb19f1958e1aa6612635b8de87a456a33a75df76c0378d0edfe2f195b
+      SKILL.md: d24e3e98e61329d72d07901df279692a3d7c05fcd467a76c1033961930f05b0a
+      CONCEPT_REVIEW.md: c9c2b4e0f9cc274e3bb946e3168ec95a1f6515eef3997afedc3e695f134c7c23
+      INTERACTIVE.md: 4e6eecbbfc2dfea96d3079cdf4b92b7b33296647b93e033083017fbdd42e8d1b
+      REFERENCE_RESEARCH.md: 00404c306e8e1e0bf3c28169ea5f20aa6cf7f975bde2552346fdc38f1bed1102
+      DECISIONS.md: 6adac77eacc72d8f2581f970052c021470c09e6f15bbed59e0e09f002c033333
       decision-gate.mjs: 1cbae1229c1235ed75f2137bc08bc67262a6616e0765f7c982a42602a22a0d5b
       search-evidence.py: c5d79836dc520b71efe00b0815bdc27e75669872bc88bc2a58348de2e1162b86
   motion-effect-adoption:
@@ -269,9 +269,9 @@ skills:
     activation: kanban-skill
     source: profiles/frontend-engineer/skills/motion-effect-adoption
     files:
-      SKILL.md: fd7d78efda243303e36b9545a1e9a17836a501bad68fbe16137468990e8ec71c
-      TOOLING.md: 71d7afc5f5384843c6eeb16a2eb9aacab18b926e61a071c713d7f716e8d6e766
-      3D_NARRATIVE.md: 3932b1c192f38b8958839cb902c31aba9b64aa07d1d95afd4db6447f8c748f49
+      SKILL.md: 1c997b8e99c7a1a12b8132cf9cbd64d62e669ab73a4d785f929e738844ad6428
+      TOOLING.md: 8ae37fb471fa953e34687d2a657f5e1dd58b66d64b24358b5abfe8e3ddca4fee
+      3D_NARRATIVE.md: 022e11a149740d82c4985f701e32cdab1beb2883bd8e741e5590e7ad9eaf0b39
   gsap-scrolltrigger:
     role: frontend-engineer
     activation: kanban-skill

@@ -1,10 +1,10 @@
 ---
 name: impeccable-critique
-description: Оцени композицию и взаимодействие по кадрам назначенного независимого ревью.
+description: Evaluate composition and interaction from screenshots in an assigned independent review.
 ---
 
-# Impeccable Critique для студии
+# Impeccable Critique in Studio
 
-1. Прочитай утверждённые критерии, аудиторию и кадры одной сборки из Kanban. Для недостающего состояния запроси кадр у инженера.
-2. Примени [рубрику Impeccable](RUBRIC.md) к иерархии, типографике, контрасту, композиции и заметности действия. Отмечай подтверждённые наблюдения с размером кадра и эффектом для пользователя.
-3. Запиши вывод, приоритеты и ожидаемое исправление в Kanban. Оставь изменение исходников инженерной карточке. Вердикт о готовности вынеси по правилам visual-qa.
+1. Read the approved criteria, audience, and frames from one build in Kanban. Request a frame from the engineer for any missing state.
+2. Apply the [Impeccable rubric](RUBRIC.md) to hierarchy, typography, contrast, composition, and action visibility. For each confirmed finding, record the viewport and user impact.
+3. Record the verdict, priorities, and expected fix in Kanban. Leave source changes to the engineering card. Use `visual-qa` to decide readiness.

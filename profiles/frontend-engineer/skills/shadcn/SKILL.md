@@ -1,6 +1,6 @@
 ---
 name: shadcn
-description: Используй закреплённый shadcn CLI в назначенной карточке для проекта с components.json.
+description: Use the pinned shadcn CLI for an assigned card in a project with components.json.
 ---
 
 # shadcn/ui

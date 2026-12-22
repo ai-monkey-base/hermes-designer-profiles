@@ -1,7 +1,7 @@
 name: frontend-engineer
-version: "0.4.22"
+version: "0.4.23"
 hermes_requires: ">=0.23.6"
-description: "Реализует frontend на Mac и передаёт сборку с браузерным QA."
+description: "Implements the frontend on Mac and delivers the build with browser QA."
 distribution_owned:
   - SOUL.md
   - config.yaml

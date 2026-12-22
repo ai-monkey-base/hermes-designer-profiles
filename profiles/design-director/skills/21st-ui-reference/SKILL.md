@@ -1,10 +1,10 @@
 ---
 name: 21st-ui-reference
-description: Поиск референсов 21st из назначенной карточки директора с доступом к каталогу.
+description: Search 21st references for an assigned director card with catalog access.
 ---
 
-# Референсы 21st
+# 21st references
 
-1. Выполни поиск по запросу через нативный `find` или объявленный сервером `search`/`search_sites`. Открой подходящие превью, сравни их с брифом и запиши в DESIGN.md наблюдения и открываемые ссылки.
-2. Передай инженеру выбранную структуру и поведение. Получение кода идёт через инженерный `21st-ui-build` после согласования тарифа и условий использования.
-3. При недоступном каталоге покажи причину и согласуй запасной источник по `REFERENCE_RESEARCH.md` из `motion-art-direction`.
+1. Search with native `find` or the server-advertised `search` or `search_sites`. Open relevant previews, compare them against the brief, and record observations and working links in `DESIGN.md`.
+2. Hand off the chosen structure and behavior to the engineer. The engineer obtains code through `21st-ui-build` after plan and usage terms are approved.
+3. If the catalog is unavailable, state the cause and agree on a fallback using `REFERENCE_RESEARCH.md` in `motion-art-direction`.

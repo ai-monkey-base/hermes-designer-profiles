@@ -1,14 +1,14 @@
-# Интеграции frontend-engineer
+# frontend-engineer integrations
 
-- [Context7 MCP](mcp/context7.yaml) для документации публичных библиотек. Для подключённого сервера оба указанных метода заранее разрешены в [конфигурации роли](../config.yaml).
-- [shadcn MCP](mcp/shadcn.yaml) для проектов с настроенным registry.
-- [Storybook MCP](mcp/storybook.yaml) для проектов с запущенным Storybook.
-- [Playwright MCP](../../design-director/integrations/mcp/playwright.yaml) для диагностики в браузере. Директор и инженер используют один фрагмент и один npm lockfile.
-- [Figma MCP](../../design-director/integrations/mcp/figma.yaml) для чтения слоёв, структуры и стилей из согласованного фрейма. Используй выбранные в брифе узлы и существующие компоненты проекта. [Подключение](../../../README.md#figma-mcp).
-- [MotionSites MCP](mcp/motionsites.yaml) для сверки выбранного дизайна, ссылок шаблона или кода существующего проекта по ID из задания. После включения фрагмента добавь `mcp-motionsites` на нужной поверхности, пройди вход через `hermes -p frontend-engineer mcp login motionsites` и проверь `hermes -p frontend-engineer mcp test motionsites`. Для адаптации используй утверждённые локальные материалы по [правилам сцены](../skills/motion-effect-adoption/SKILL.md).
+- [Context7 MCP](mcp/context7.yaml) provides public library docs. The [role config](../config.yaml) preapproves both documented methods for the connected server.
+- [shadcn MCP](mcp/shadcn.yaml) is for projects with a configured registry.
+- [Storybook MCP](mcp/storybook.yaml) is for projects with a running Storybook.
+- [Playwright MCP](../../design-director/integrations/mcp/playwright.yaml) provides browser diagnostics. The director and engineer share the fragment and npm lockfile.
+- [Figma MCP](../../design-director/integrations/mcp/figma.yaml) reads layers, structure, and styles from an approved frame. Use nodes selected in the brief and existing project components. [Setup](../../../README.md#figma-mcp).
+- [MotionSites MCP](mcp/motionsites.yaml) verifies a chosen design, template links, or existing project code by task ID. After enabling the fragment, add `mcp-motionsites` on the intended surface, authenticate with `hermes -p frontend-engineer mcp login motionsites`, and verify with `hermes -p frontend-engineer mcp test motionsites`. Adapt approved local materials per the [scene workflow](../skills/motion-effect-adoption/SKILL.md).
 
-Фрагменты MCP подключаются к `mcp_servers` локального `config.yaml` инженера. Воспроизводимая проверка сборки запускается командой QA из checkout проекта.
+Add MCP fragments to `mcp_servers` in the engineer's local `config.yaml`. Run reproducible build QA from the project checkout.
 
-## React Bits через shadcn
+## React Bits through shadcn
 
-Добавь запись из [`react-bits.registry.json`](mcp/react-bits.registry.json) в `registries` файла `components.json` только выбранного React-проекта. Сохрани остальные namespaces. Используй уже настроенный [shadcn MCP](mcp/shadcn.yaml) с `STUDIO_PROJECT_ROOT` этого проекта. MCP читает список, поиск и исходники; установка в проект выполняется отдельно закреплённым CLI после просмотра diff. См. [рецепт и резервный публичный путь](../skills/motion-effect-adoption/TOOLING.md#react-bits).
+Add the entry from [react-bits.registry.json](mcp/react-bits.registry.json) to `registries` in `components.json` for the selected React project only. Preserve other namespaces. Use the existing [shadcn MCP](mcp/shadcn.yaml) with that project's `STUDIO_PROJECT_ROOT`. MCP lists, searches, and reads source. Review the diff before installing with the pinned CLI. See the [recipe and public fallback](../skills/motion-effect-adoption/TOOLING.md#react-bits).

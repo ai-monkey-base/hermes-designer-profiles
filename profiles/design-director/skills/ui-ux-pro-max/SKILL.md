@@ -1,11 +1,11 @@
 ---
 name: ui-ux-pro-max
-description: Используй каталог UX-паттернов и токенов для задачи на дизайн-систему, если этот Skill назначен в карточке.
+description: Use the UX pattern and token catalog for design-system work when the card assigns this skill.
 ---
 
-## Применение в дизайн-студии
+## Use in Design Studio
 
-Для концепции читай таблицы data/ через Files или используй приложенный результат scripts/search.py. Команды ниже предназначены для среды с терминалом. Передай выбранные паттерны и токены в DESIGN.md.
+For concept work, read the tables in `data/` through Files or use the supplied `scripts/search.py` output. The commands below require a terminal. Put selected patterns and tokens in `DESIGN.md`.
 
 
 # UI/UX Pro Max - Design Intelligence

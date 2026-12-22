@@ -1,0 +1,13 @@
+mcp_servers:
+  motionsites:
+    enabled: false
+    url: https://studio.motionsites.ai/api/mcp
+    auth: oauth
+    trust: untrusted
+    tools:
+      include:
+        - get_prompt
+        - get_template_links
+        - read_site
+      prompts: false
+      resources: false

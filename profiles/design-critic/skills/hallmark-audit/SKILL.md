@@ -1,10 +1,10 @@
 ---
 name: hallmark-audit
-description: Проверь иерархию, ритм и оригинальность по Hallmark для назначенной карточки независимого ревью.
+description: Audit hierarchy, rhythm, and originality with Hallmark for an assigned independent review.
 ---
 
-# Hallmark Audit для студии
+# Hallmark Audit in Studio
 
-1. Возьми PNG той сборки, которую указал инженер, и критерии утверждённого круга.
-2. Примени [критерии Hallmark Audit](AUDIT.md) к читаемости, визуальной иерархии, ритму и целостности композиции. Привяжи замечание к элементу и размеру кадра.
-3. В Kanban укажи влияние на действие пользователя, ожидаемый результат и способ проверки. Правки передай инженеру через visual-qa.
+1. Use PNGs from the build named by the engineer and the approved round criteria.
+2. Apply the [Hallmark Audit criteria](AUDIT.md) to readability, visual hierarchy, rhythm, and composition. Tie each finding to an element and viewport size.
+3. Record the user impact, expected result, and verification method in Kanban. Assign fixes to the engineer through `visual-qa`.

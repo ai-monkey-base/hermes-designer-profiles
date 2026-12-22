@@ -4,4 +4,4 @@ delegation:
     profile_routes:
       profiles:
         - name: design-critic
-          description: Сравнивает короткие варианты концепции без изменения проекта.
+          description: Compares short concept options without modifying the project.

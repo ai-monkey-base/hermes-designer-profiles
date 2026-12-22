@@ -1,7 +1,7 @@
 name: visual-designer
-version: "0.2.14"
+version: "0.2.15"
 hermes_requires: ">=0.23.6"
-description: "Выпускает версионные пакеты иллюстраций по утверждённому направлению."
+description: "Publishes versioned illustration packages for the approved direction."
 distribution_owned:
   - SOUL.md
   - config.yaml
