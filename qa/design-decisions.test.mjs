@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { prepareInterview, validateDecisions } from '../profiles/design-director/skills/motion-art-direction/decision-gate.mjs';
@@ -211,7 +212,7 @@ test('an approved single-proof composition still requires actual sources and its
   assert.match(show().problems.join('\n'), /desktop and mobile PNG/);
 });
 
-test('both assembled first screens require per-block sources and reviewed frames from the frozen build', t => {
+test('assembled Luna screens bind reviewed frames or an interactive owner choice to the frozen build', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'studio-first-screen-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const value = plan();
@@ -220,22 +221,26 @@ test('both assembled first screens require per-block sources and reviewed frames
   value.compositionPlan = {
     mode: 'assemble',
     direction: 'Одна Luna и два расположения медиа и предложений',
-    firstScreen: { header: { a: 'portrait', b: 'portrait' }, offers: { a: 'offers', b: 'offers' } },
+    firstScreen: { header: { a: 'portrait', b: 'portrait' }, media: { a: 'media', b: 'media' },
+      offers: { a: 'offers', b: 'offers' } },
     parts: [
       { id: 'portrait', useMode: 'adapt', source, kind: 'code', use: 'Ведущий портрет',
         component: 'PortraitHeader', preserve: 'Ник и действие у нижнего края', target: '#profile-header' },
       { id: 'offers', useMode: 'original', use: 'Встреча и заказ с ценой', target: '#offers',
         reason: 'Готовые блоки рассчитаны на подписки',
         checked: [{ source: 'https://example.test/plans', reason: 'Цена подписки вместо цены за встречу' }] },
+      { id: 'media', useMode: 'original', use: 'Личные фото и видео Luna', target: '#media',
+        reason: 'Редакционная галерея отделена от профиля',
+        checked: [{ source: 'https://example.test/media', reason: 'Галерея ведёт на отдельную страницу' }] },
       { id: 'gallery', useMode: 'reference', source: 'https://example.test/gallery', use: 'Крупный просмотр после клика' },
     ],
   };
-  const run = (stage, comparisonChoice = 'a') => validateDecisions(value, {
-    ...context, directory, stage, comparisonDigest, comparisonChoice,
+  const run = (stage, comparisonChoice, options = {}) => validateDecisions(value, {
+    ...context, directory, stage, comparisonDigest, comparisonChoice, ...options,
   });
   value.compositionPlan.firstScreen.header.b = 'gallery';
   assert.match(run('brief').problems.join('\n'), /header\/b.*insertion point/);
-  value.compositionPlan.parts[2].target = '#viewer';
+  value.compositionPlan.parts[3].target = '#viewer';
   assert.match(run('brief').problems.join('\n'), /header\/b.*concrete source/);
   value.compositionPlan.firstScreen.header.b = 'portrait';
   const [checked] = value.compositionPlan.parts[1].checked;
@@ -272,34 +277,159 @@ test('both assembled first screens require per-block sources and reviewed frames
         visual: 'Лицо открыто', mobile: 'Оба блока видны', references: 'Сохранили действие у края' },
       blocks: {
         header: { part: 'portrait', file: file.path, observation: 'Ник и действие остались у края на обоих кадрах' },
+        media: { part: 'media', file: file.path, observation: 'Фото и клипы доступны в профиле' },
         offers: { part: 'offers', file: file.path, observation: 'Цена и действие читаются на обоих кадрах' },
       },
     };
   }
-  const qa = writeArtifact(directory, 'qa.json', Buffer.from(JSON.stringify({
+  const qaReport = {
     stage: 'concept-preview', qa_status: 'PASS', build_sha256: comparisonDigest,
     checks: ['desktop', 'mobile'].map(viewport => ({
       viewport, status: 'PASS', concepts: { a: { frame: `concept-a-${viewport}` }, b: { frame: `concept-b-${viewport}` } },
     })),
     review_snapshot: { build_sha256: comparisonDigest, files, media: { screenshots } },
-  })));
+  };
+  const publishQa = () => writeArtifact(directory, 'qa.json', Buffer.from(JSON.stringify(qaReport)));
   value.compositionPreview = {
-    build_sha256: comparisonDigest, probeTask: 't_probe', qa, frames,
+    build_sha256: comparisonDigest, probeTask: 't_probe', qa: publishQa(), frames,
     review: { task: 't_review', build_sha256: comparisonDigest, decisionsDigest: brief.decisionsDigest, variants },
   };
-  assert.equal(run('preview').ok, true, run('preview').problems.join('\n'));
+  assert.equal(run('preview', 'a').ok, true, run('preview', 'a').problems.join('\n'));
   value.conceptApproval = { ...evidence, decisionsDigest: brief.decisionsDigest, comparisonDigest, choice: 'a' };
-  assert.equal(run('production').ok, true, run('production').problems.join('\n'));
+  assert.equal(run('production', 'a').ok, true, run('production', 'a').problems.join('\n'));
   variants.b.verdict = 'REQUEST_CHANGES';
-  assert.equal(run('preview').ok, true, run('preview').problems.join('\n'));
+  assert.equal(run('preview', 'a').ok, true, run('preview', 'a').problems.join('\n'));
   assert.match(run('preview', 'b').problems.join('\n'), /chosen A\/B variant/);
   variants.b.blocks.header.file = 'unpublished.html';
-  assert.match(run('production').problems.join('\n'), /b\/header.*frozen implementation/);
+  assert.match(run('production', 'a').problems.join('\n'), /b\/header.*frozen implementation/);
   variants.b.blocks.header.file = 'b.html';
   variants.b.frames.mobile = frames.a.mobile.sha256;
-  assert.match(run('preview').problems.join('\n'), /concept-b-mobile/);
+  assert.match(run('preview', 'a').problems.join('\n'), /concept-b-mobile/);
+  variants.b.frames.mobile = frames.b.mobile.sha256;
+  const variantB = variants.b;
   delete variants.b;
-  assert.match(run('preview').problems.join('\n'), /independent verdict for b/);
+  assert.match(run('preview', 'a').problems.join('\n'), /independent verdict for b/);
+  variants.b = variantB;
+
+  value.compositionPlan.firstScreenReview = 'owner';
+  const revised = run('brief');
+  assert.equal(revised.ok, true, revised.problems.join('\n'));
+  value.briefApproval.decisionsDigest = revised.decisionsDigest;
+  const preview = value.compositionPreview;
+  preview.decisionsDigest = revised.decisionsDigest;
+  preview.review.decisionsDigest = revised.decisionsDigest;
+  assert.match(run('preview', 'b').problems.join('\n'), /chosen A\/B variant/);
+  delete preview.review;
+  delete preview.probeTask;
+  preview.blocks = { a: variants.a.blocks, b: variants.b.blocks };
+  const comparison = run('preview');
+  assert.equal(comparison.ok, true, comparison.problems.join('\n'));
+  assert.deepEqual(comparison.message.split('\n').filter(line => line.startsWith('MEDIA:')),
+    ['a-desktop', 'a-mobile', 'b-desktop', 'b-mobile'].map(key => `MEDIA:${join(directory, `concept-${key}.png`)}`));
+  assert.equal(run('production', 'a').ok, false);
+  value.conceptApproval = { ...evidence, decisionsDigest: revised.decisionsDigest, comparisonDigest,
+    choice: 'a', presentationRef: 'Desktop:four-frames', framesDigest: comparison.framesDigest };
+  assert.equal(run('production', 'a').ok, true, run('production', 'a').problems.join('\n'));
+  assert.equal(run('production', 'b').ok, false);
+
+  value.conceptApproval.presentationRef = value.conceptApproval.ref;
+  assert.match(run('production', 'a').problems.join('\n'), /separate owner choice/);
+  value.conceptApproval.presentationRef = 'Desktop:four-frames';
+  const previous = preview.blocks.b.media.file;
+  preview.blocks.b.media.file = 'unpublished.html';
+  assert.match(run('preview').problems.join('\n'), /b\/media.*frozen implementation/);
+  preview.blocks.b.media.file = previous;
+  const newFrame = writeArtifact(directory, 'concept-b-mobile-new.png', Buffer.concat([tinyPng, Buffer.from('new frame')]));
+  frames.b.mobile = screenshots['concept-b-mobile'] = newFrame;
+  preview.qa = publishQa();
+  assert.equal(run('preview').ok, true);
+  assert.match(run('production', 'a').problems.join('\n'), /displayed four-frame comparison/);
+  value.mode = 'autonomous';
+  assert.match(run('brief').problems.join('\n'), /owner review applies to a new interactive/);
+
+  await t.test('Desktop owner approval comes from two active native journal messages', t => {
+    value.mode = 'interactive';
+    value.compositionPlan.firstScreenReview = 'desktop-owner';
+    const updated = run('brief');
+    assert.equal(updated.ok, true, updated.problems.join('\n'));
+    value.briefApproval.decisionsDigest = updated.decisionsDigest;
+    preview.decisionsDigest = updated.decisionsDigest;
+    assert.match(run('preview').problems.join('\n'), /directory named by its SHA-256/);
+    for (const pair of Object.values(frames)) {
+      for (const frame of Object.values(pair)) {
+        const bytes = readFileSync(join(directory, frame.path));
+        mkdirSync(join(directory, frame.sha256));
+        frame.path = join(frame.sha256, frame.path);
+        writeFileSync(join(directory, frame.path), bytes);
+      }
+    }
+    preview.qa = publishQa();
+    const shown = run('preview');
+    assert.equal(shown.ok, true, shown.problems.join('\n'));
+    assert.match(shown.message, /A, B или доработать\?/);
+
+    const hermesHome = join(directory, 'hermes');
+    const desktop = { profile: 'fixture-director', sessionId: 'local-fixture' };
+    const profileHome = join(hermesHome, 'profiles', desktop.profile);
+    mkdirSync(profileHome, { recursive: true });
+    const db = new DatabaseSync(join(profileHome, 'state.db'));
+    t.after(() => db.close());
+    db.exec(`
+      CREATE TABLE sessions (id TEXT, source TEXT, created_source TEXT, profile_name TEXT, cwd TEXT);
+      CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, message_uid TEXT,
+        finish_reason TEXT, active INTEGER DEFAULT 1, compacted INTEGER DEFAULT 0, display_kind TEXT,
+        _compressed_summary INTEGER DEFAULT 0, display_metadata TEXT, platform_message_id TEXT);
+    `);
+    db.prepare(`INSERT INTO sessions VALUES (?, 'local', 'desktop', ?, ?)`).run(desktop.sessionId, desktop.profile, directory);
+    const write = db.prepare(`INSERT INTO messages
+      (id, session_id, role, content, message_uid, finish_reason, display_metadata, platform_message_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    const nativeSubmission = JSON.stringify({
+      submission_id: 'a1b2c3d4-1234-1234-1234-123456789abc',
+      gateway_input_owner: 'b1b2c3d4-1234-1234-1234-123456789abc',
+    });
+    const reply = (id, content, metadata = nativeSubmission) =>
+      write.run(id, desktop.sessionId, 'user', content, id.toString(16).padStart(32, '0'), null, metadata, 'desktop-input');
+    const post = (id, content) =>
+      write.run(id, desktop.sessionId, 'assistant', content, id.toString(16).padStart(32, '0'), 'stop', null, null);
+    const capture = () => run('desktop-choice', 'b', { desktop, hermesHome });
+    const production = () => run('production', 'b', { hermesHome });
+
+    assert.match(capture().problems.join('\n'), /four approved frame paths/);
+    reply(1, 'B');
+    post(2, shown.message.replace(/^MEDIA:.*\n/m, ''));
+    assert.match(capture().problems.join('\n'), /four approved frame paths/);
+    post(3, shown.message);
+    assert.match(capture().problems.join('\n'), /reply choosing this variant must follow/);
+    reply(4, 'B', '{}');
+    assert.match(capture().problems.join('\n'), /reply choosing this variant must follow/);
+    reply(5, 'Доработать');
+    assert.match(capture().problems.join('\n'), /reply choosing this variant must follow/);
+    reply(6, 'Выбираю B.\nУсловия видны раньше.');
+    assert.equal(production().ok, false);
+    const result = capture();
+    assert.equal(result.ok, true, result.problems.join('\n'));
+    assert.equal(result.conceptApproval.desktop.presentationUid, '3'.padStart(32, '0'));
+    assert.equal(result.conceptApproval.desktop.replyUid, '6'.padStart(32, '0'));
+    value.conceptApproval = { ...result.conceptApproval };
+    assert.equal(production().ok, true, production().problems.join('\n'));
+    reply(7, 'Какой итог проверки?');
+    assert.equal(production().ok, true, production().problems.join('\n'));
+
+    const otherPair = shown.message.replace(/^MEDIA:.*\n/m, `MEDIA:${join(directory, 'c'.repeat(64), 'different.png')}\n`);
+    db.prepare('UPDATE messages SET content = ? WHERE id = 4').run(otherPair);
+    db.exec("UPDATE messages SET role='assistant', finish_reason='stop' WHERE id = 4");
+    assert.match(production().problems.join('\n'), /newer Desktop comparison/);
+    db.exec('DELETE FROM messages WHERE id = 4');
+    db.exec('UPDATE messages SET active = 0 WHERE id=6');
+    assert.match(production().problems.join('\n'), /reply choosing this variant must follow/);
+    db.exec('UPDATE messages SET active = 1 WHERE id=6');
+    value.conceptApproval.presentationRef = 'Desktop:unverified-text';
+    assert.match(production().problems.join('\n'), /references differ/);
+    value.conceptApproval = result.conceptApproval;
+    db.exec("UPDATE sessions SET created_source = 'cli'");
+    assert.match(production().problems.join('\n'), /original Desktop chat/);
+  });
 });
 
 test('reuse cannot bypass composition review when the main asset or registration flow changes', t => {
@@ -661,7 +791,7 @@ test('one repeated comparison and reply cannot close two different questions in 
   assert.equal(check(value, 'concept').ok, false, 'editing the comparison requires current brief approval');
 });
 
-test('one candidate is allowed after explicit fallback acceptance', () => {
+test('a short visual comparison with a public preview uses the chat and requires explicit fallback acceptance', () => {
   const value = plan();
   const item = value.decisions[0];
   item.status = 'fallback';
@@ -669,7 +799,14 @@ test('one candidate is allowed after explicit fallback acceptance', () => {
   item.shortlistReason = item.reason;
   item.searches.push(search('21st.dev', 'component', 'revised theme'));
   item.candidates.splice(1);
+  item.candidates[0].preview = 'https://example.test/preview';
   item.choice = 'a';
+  item.status = 'open';
+  const interview = prepareInterview(value, context, [item.id], '/tmp');
+  assert.equal(interview.ok, true, interview.problems.join('\n'));
+  assert.deepEqual(interview.questions, []);
+  assert.match(interview.message, /https:\/\/example\.test\/preview/);
+  item.status = 'fallback';
   recordDelivery(value, item);
   assert.equal(check(value).ok, true);
   delete item.response;

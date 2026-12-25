@@ -39,7 +39,9 @@ Use `review-files-scoped` in managed workers. Get `metadata.review_snapshot.mani
 
 ## Build review
 
-1. Compare actual PNGs to the card criteria. For a site, check composition, typography, attention order, readability, and how imagery works alongside text and the primary action. Name the element, state, and viewport. Use available evidence for contrast, focus, responsiveness, and reduced motion.
+Use one visual pass over the finished candidate against the approved design. Use published QA for journeys and states and preflight for evidence and scoped access. Review again when the candidate changes, approval is renewed after revocation, or a new finding identifies a criterion and affected state. Keep the existing verdict for repeated delivery of the same candidate and approval.
+
+1. Compare the finished desktop and mobile PNGs with the approved frames. Check attention order, how media supports the offer and action, typography, and how the composition reads on mobile. Name the frame, element and observable difference for a material mismatch and return `REQUEST_CHANGES` even with passing browser QA.
 2. For a motion site, identify the focal point, visible action, and one feature linking the visual to the product in desktop and mobile PNGs. If the composition disrupts attention order or the promised scene loses its link to the action, send `REQUEST_CHANGES` to the role that can fix the affected frame.
 3. For an illustration series, check palette, lighting, scale, and technique. Scenes must convey different ideas and retain key details in the approved mobile crop. For a standalone package, use PNGs from one visual designer card.
 4. For a package image defect in a site, compare the build frame to the same web file and crop in the `visual_card_id` preview PNG. If the defect appears in the file preview, assign it to the visual designer. If it appears only in the interface, assign it to the engineer with the same package. Request comparable frames with `kanban_block` if needed. For a site with ready-made material, assign fixes within the approved material to the engineer. Route material or direction changes to the director.

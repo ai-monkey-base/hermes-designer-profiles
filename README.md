@@ -120,7 +120,7 @@ mcp_servers:
 
 ### Панель вопросов в Desktop
 
-В исходном Desktop-чате директор задаёт вопросы и предлагает варианты через штатную панель `clarify`. Профиль включает инструмент в `platform_toolsets.cli`: Hermes обрабатывает такой чат как `source=local`. Для уже установленной роли включите его через `hermes -p design-director tools enable --platform cli clarify`. Если вопрос передаёт `orchestrator`, его исходный чат использует тот же инструмент. Карточка Kanban передаёт вопрос, варианты и примеры через `needs_input`. Когда панель недоступна, владелец видит вопрос и варианты обычным сообщением в исходном чате. [Правило вопросов](profiles/design-director/skills/motion-art-direction/INTERACTIVE.md#панель-вопросов-в-исходном-чате) · [Проверка P2](docs/STUDIO_P2_ACCEPTANCE.md).
+В исходном Desktop-чате директор показывает визуальные варианты и задаёт вопрос одним обычным сообщением. Для самостоятельных текстовых вопросов доступна штатная панель `clarify` в `platform_toolsets.cli`. Карточка Kanban передаёт материалы и вопрос через `needs_input`. [Правило вопросов](profiles/design-director/skills/motion-art-direction/INTERACTIVE.md#панель-вопросов-в-исходном-чате) · [Проверка P2](docs/STUDIO_P2_ACCEPTANCE.md).
 
 ### Advanced Delegation
 
@@ -164,7 +164,7 @@ ruby scripts/verify-motion-release.rb "$studio_source_checkout" "$HERMES_HOME"
 npm run qa -- --build /path/to/concept-preview --concept-preview --label card-id
 ```
 
-Публикация содержит четыре PNG на двух размерах и отметку `stage: concept-preview`. Для новой композиции первого экрана передайте `--review-source a.html --review-source b.html` и повторите `--review-source` для файлов реализации основных блоков. Критик сравнивает каждый блок с исходником и даёт вердикт по обоим цельным экранам. Директор записывает выбор по проверенным кадрам. Для локальной правки в существующей композиции применяется короткий маршрут. [Договор о блоках и кадрах](profiles/design-director/skills/motion-art-direction/DECISIONS.md#composition-and-snapshot).
+Публикация содержит четыре PNG на двух размерах и отметку `stage: concept-preview`. Передайте `--review-source a.html --review-source b.html` и файлы реализации основных блоков. В Interactive директор может показать проверенные кадры владельцу сразу после пробы. Для новых Desktop-брифов `desktop-choice` связывает четыре опубликованных кадра и отдельный ответ по родному журналу Hermes. Проверка `production` перечитывает эти сообщения перед выдачей реализации. Для Autonomous и задач с ранним независимым ревью критик проверяет оба экрана перед выбором. Готовая реализация проходит одно независимое ревью по текущей сборке и согласованию. [Договор о блоках и кадрах](profiles/design-director/skills/motion-art-direction/DECISIONS.md#composition-and-snapshot).
 
 Для пробы с согласованным кадрированием добавьте `--concept-spec <concept-spec.json>`. В объекте `frames` задайте четыре ключа `a-desktop`, `b-desktop`, `a-mobile`, `b-mobile`. Каждый кадр содержит `images` и `positions`. Для позиции укажите `selector`, `box: [x, y, width, height]` и `tolerance` в CSS px. В `positions` включите `[data-primary-action]` и обязательные подписи. Для изображения дополнительно укажите ожидаемые `source` от корня preview, `natural: [width, height]`, `fit` и вычисляемое `position` из `object-position`. Используйте пустой `images` для варианта, где бриф допускает композицию без изображения. Необязательный `fonts` содержит `selector`, `family`, `style` и числовой `weight`. Технический отчёт сохраняет декодирование и выбранный ресурс, геометрию, проверенные точки перекрытия и отдельные сетевые события шрифтов. ZIP-трасса доступна в QA при ошибке. Проверку читаемости деталей внутри изображения выполняет критик по кадру.
 
@@ -350,11 +350,15 @@ hermes -p design-critic mcp test review-files &&
 printf '%s\n' "$STUDIO_REVIEW_SOURCES" > "$HERMES_HOME/studio-review-sources.path"
 ```
 
-Успешный QA публикует `review.json`, полный `qa.json` и PNG в одном снимке. Передайте критику `metadata.review_snapshot`. Для аудита добавьте исходники.
+### Подготовка материалов ревью
+
+Успешный QA публикует `review.json`, полный `qa.json` и PNG в одном снимке. Передайте критику `metadata.review_snapshot`.
 
 Перед запуском нового проектного browser-ревью оставьте карточку в `blocked` и подготовьте [компактное разрешение](profiles/design-director/skills/motion-art-direction/CONCEPT_REVIEW.md#допуск-критика). В JSON-запросе preflight укажите те же `board`, `root`, `round`, `revision`, `review_task`, `scope`, `build_sha256`, для производства также `direction` и согласованный `comparison_sha256`, если он задан. Добавьте `approval_card` с ID разрешения. В `reviews` укажите для каждого снимка `{manifest, frames}` с абсолютным путём и ключами PNG из манифеста. Для motion-снимка добавьте `gestures: [{id, viewport, before, accent, after}]` с ключами кадров. Для мгновенного шага укажите `instant: true` и опустите `accent`. Выберите кадры для всех критериев из карточки, включая узкий экран, если он входит в бриф.
 
-Preflight проверяет разрешение до и после чтения, SHA и комплект входов, при необходимости готовит части для исторических manifest, QA и отдельного `gesture-report.json`. Он открывает нужные файлы тем же filesystem MCP в read-only режиме с ограниченными корнями. Успех разрешает временный доступ штатному worker. Worker по-прежнему проверяет выданное разрешение сам. Закрытие сверяет владельца доступа. Если worker держит соединение, дождитесь его завершения и повторите `close`.
+Укажите в `reviews[].inputs` дополнительные документы, исходники и сравнительные кадры, на которые ссылается карточка. Каждый вход содержит `{path, sha256, kind}`, где `path` указан относительно каталога снимка, а `kind` равен `text` или `image`. Baseline можно положить в отдельный подкаталог снимка. Опубликованные `PRODUCT.md` и `DESIGN.md` preflight проверяет автоматически.
+
+Preflight проверяет разрешение, хеши и доступность входов через тот же файловый MCP с ограниченными корнями. При необходимости он готовит части исторических отчётов. После успеха можно открыть временный доступ и разблокировать карточку. Закрытие сверяет владельца доступа. Если worker держит соединение, дождитесь его завершения и повторите `close`.
 
 ```sh
 ruby scripts/studio-review-access.rb "$HERMES_HOME" open "$studio_board" "$studio_critic_task" \

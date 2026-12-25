@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readDesktopChoice } from './desktop-choice.mjs';
 
 const siteDecisions = ['theme', 'typography', 'composition', 'icons', 'controls', 'navigation', 'motion', 'assets'];
 const storeDecisions = ['catalog', 'product', 'cart'];
-const stages = ['brief', 'concept', 'preview', 'production'];
+const stages = ['brief', 'concept', 'preview', 'desktop-choice', 'production'];
 const sourceKinds = new Set(['prompt', 'code', 'figma', 'asset']);
 const codeExtensions = new Set(['.html', '.htm', '.css', '.scss', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.vue', '.svelte']);
 const compositionCriteria = ['composition', 'typography', 'visual', 'mobile', 'references'];
@@ -273,11 +275,18 @@ function checkFirstScreenPlan(composition, problems) {
 }
 
 function checkFirstScreenPreview(preview, firstScreen, context, problems) {
-  const { comparisonDigest, comparisonChoice, decisionsDigest, directory } = context;
+  const { comparisonDigest, comparisonChoice, decisionsDigest, directory, ownerReview, desktopReview, stage } = context;
   const review = preview?.review;
-  if (!isDigest(comparisonDigest) || preview?.build_sha256 !== comparisonDigest ||
-      review?.build_sha256 !== comparisonDigest || review?.decisionsDigest !== decisionsDigest ||
-      !hasText(preview.probeTask) || !hasText(review.task) || review.task === preview.probeTask) {
+  if (!isDigest(comparisonDigest) || preview?.build_sha256 !== comparisonDigest) {
+    problems.push('compositionPreview: bind the A/B proof to the current build');
+    return;
+  }
+  if (ownerReview && preview.decisionsDigest !== decisionsDigest) {
+    problems.push('compositionPreview: bind the A/B proof to the current brief');
+  }
+  const needsCritic = !ownerReview || review !== undefined;
+  if (needsCritic && (review?.build_sha256 !== comparisonDigest || review?.decisionsDigest !== decisionsDigest ||
+      !hasText(preview.probeTask) || !hasText(review.task) || review.task === preview.probeTask)) {
     problems.push('compositionPreview: bind the A/B proof and independent review to the current brief and build');
     return;
   }
@@ -292,8 +301,8 @@ function checkFirstScreenPreview(preview, firstScreen, context, problems) {
   const media = qa.review_snapshot.media?.screenshots;
   const frameHashes = new Set();
   for (const variant of conceptVariants) {
-    const verdict = review.variants?.[variant];
-    if (!['ACCEPT', 'REQUEST_CHANGES'].includes(verdict?.verdict)) {
+    const verdict = review?.variants?.[variant];
+    if (needsCritic && !['ACCEPT', 'REQUEST_CHANGES'].includes(verdict?.verdict)) {
       problems.push(`compositionPreview: require an independent verdict for ${variant}`);
       continue;
     }
@@ -302,27 +311,55 @@ function checkFirstScreenPreview(preview, firstScreen, context, problems) {
       const frame = preview.frames?.[variant]?.[viewport];
       const check = qa.checks.find(item => item?.viewport === viewport && item.status === 'PASS');
       if (!verifyReferenceFile(frame, directory, 'png') || frameHashes.has(frame?.sha256) ||
-          frame.sha256 !== media?.[key]?.sha256 || frame.sha256 !== verdict.frames?.[viewport] ||
+          frame.sha256 !== media?.[key]?.sha256 || (needsCritic && frame.sha256 !== verdict.frames?.[viewport]) ||
           check?.concepts?.[variant]?.frame !== key) {
-        problems.push(`compositionPreview: verify distinct QA frame and critic hash for ${key}`);
+        problems.push(`compositionPreview: verify distinct QA frame${needsCritic ? ' and critic hash' : ''} for ${key}`);
+      }
+      if (desktopReview && (!hasText(frame?.path) || basename(dirname(frame.path)) !== frame.sha256)) {
+        problems.push(`compositionPreview: place ${key} inside a directory named by its SHA-256`);
       }
       frameHashes.add(frame?.sha256);
     }
-    for (const criterion of compositionCriteria) {
-      if (!hasText(verdict.observations?.[criterion])) problems.push(`compositionPreview: ${variant} review ${criterion}`);
+    if (needsCritic) {
+      for (const criterion of compositionCriteria) {
+        if (!hasText(verdict.observations?.[criterion])) problems.push(`compositionPreview: ${variant} review ${criterion}`);
+      }
     }
     for (const [block, options] of Object.entries(firstScreen)) {
-      const evidence = verdict.blocks?.[block];
+      const evidence = needsCritic ? verdict.blocks?.[block] : preview.blocks?.[variant]?.[block];
       if (!isRecord(evidence) || evidence.part !== options?.[variant] ||
-          !files.has(evidence.file) || !hasText(evidence.observation)) {
-        problems.push(`compositionPreview: ${variant}/${block} needs the planned part, frozen implementation file and visual finding`);
+          !files.has(evidence.file) || (needsCritic && !hasText(evidence.observation))) {
+        problems.push(`compositionPreview: ${variant}/${block} needs the planned part and frozen implementation file${needsCritic ? ' and visual finding' : ''}`);
       }
     }
   }
-  if (!conceptVariants.includes(comparisonChoice) || review.variants?.[comparisonChoice]?.verdict !== 'ACCEPT') {
+  if (needsCritic && (comparisonChoice !== undefined || stage === 'production' || !ownerReview) &&
+      (!conceptVariants.includes(comparisonChoice) || review.variants?.[comparisonChoice]?.verdict !== 'ACCEPT')) {
     problems.push('compositionPreview: the chosen A/B variant must have an ACCEPT verdict');
+  } else if (needsCritic && !conceptVariants.some(variant => review.variants?.[variant]?.verdict === 'ACCEPT')) {
+    problems.push('compositionPreview: at least one A/B variant must have an ACCEPT verdict');
+  } else if (ownerReview && (comparisonChoice !== undefined || ['production', 'desktop-choice'].includes(stage)) &&
+      !conceptVariants.includes(comparisonChoice)) {
+    problems.push('compositionPreview: choose a shown A/B variant');
   }
 }
+
+function firstScreenPresentation(frames, directory, review) {
+  const entries = conceptVariants.flatMap(variant => conceptViewports.map(viewport => {
+    const { path, sha256 } = frames[variant][viewport];
+    return { variant, viewport, path, sha256 };
+  }));
+  const framesDigest = digest(entries.map(({ variant, viewport, sha256 }) => ({ variant, viewport, sha256 })));
+  const paths = entries.map(({ path }) => resolve(directory, path));
+  const choices = conceptVariants.filter(variant => !review || review.variants?.[variant]?.verdict === 'ACCEPT')
+    .map(variant => variant.toUpperCase()).join(', ');
+  const message = entries.map(({ variant, viewport }, index) =>
+    `**${variant.toUpperCase()} · ${viewport === 'desktop' ? 'компьютер' : 'телефон'}**\n\nMEDIA:${paths[index]}`
+  ).concat(`${choices} или доработать? Ответь отдельным сообщением в этом чате.`).join('\n\n');
+  return { framesDigest, message, paths };
+}
+
+const desktopRef = ({ profile, sessionId }, uid) => `desktop:${profile}:${sessionId}:${uid}`;
 
 function checkCompositionPreview(preview, context, problems) {
   const { comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve, styleRoles } = context;
@@ -683,8 +720,10 @@ function checkContext(plan, { board, root, round, revision, scope }) {
   return problems;
 }
 
-export function validateDecisions(plan, { stage, board, root, round, revision, scope, comparisonDigest, comparisonChoice, directory }) {
-  if (!stages.includes(stage)) throw new Error('stage must be brief, concept, preview or production');
+export function validateDecisions(plan, {
+  stage, board, root, round, revision, scope, comparisonDigest, comparisonChoice, directory, desktop, hermesHome,
+}) {
+  if (!stages.includes(stage)) throw new Error('stage must be brief, concept, preview, desktop-choice or production');
   const problems = checkContext(plan, { board, root, round, revision, scope });
   const required = new Set([...siteDecisions, ...(scope === 'storefront' ? storeDecisions : [])]);
   const strict = stage !== 'production' || Object.hasOwn(plan, 'researchScope');
@@ -739,6 +778,13 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
   const decisionsDigest = digest(brief);
   const approvedBrief = hasEvidence(briefApproval, revision) && briefApproval.decisionsDigest === decisionsDigest;
   const firstScreen = plan.compositionPlan?.firstScreen;
+  const firstScreenReview = plan.compositionPlan?.firstScreenReview;
+  const desktopReview = firstScreenReview === 'desktop-owner';
+  const ownerReview = desktopReview || firstScreenReview === 'owner';
+  if (firstScreenReview !== undefined && (!ownerReview || plan.mode !== 'interactive' ||
+      !isRecord(firstScreen) || !newComposition)) {
+    problems.push('compositionPlan.firstScreenReview: owner review applies to a new interactive A/B brief');
+  }
   if (Object.hasOwn(plan.compositionPlan ?? {}, 'firstScreen')) {
     checkFirstScreenPlan(plan.compositionPlan, problems);
     if (retainedLayout || plan.researchScope === 'reuse') {
@@ -750,12 +796,19 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
   if (stage !== 'brief' && !approvedBrief) {
     problems.push('brief approval: current revision and decision digest must match');
   }
-  if (stage === 'preview' || (stage === 'production' &&
+  if (stage === 'desktop-choice' && !desktopReview) {
+    problems.push('desktop-choice: this brief does not use Desktop owner review');
+  }
+  let presentation;
+  if (['preview', 'desktop-choice'].includes(stage) || (stage === 'production' &&
       (newComposition || reviewState !== undefined || Object.hasOwn(plan, 'compositionPreview')))) {
     if (isRecord(firstScreen)) {
       checkFirstScreenPreview(compositionPreview, firstScreen, {
-        comparisonDigest, comparisonChoice, decisionsDigest, directory,
+        comparisonDigest, comparisonChoice, decisionsDigest, directory, ownerReview, desktopReview, stage,
       }, problems);
+      if (ownerReview && problems.length === 0) {
+        presentation = firstScreenPresentation(compositionPreview.frames, directory, compositionPreview.review);
+      }
     } else {
       checkCompositionPreview(compositionPreview, {
         comparisonDigest, comparisonChoice, decisionsDigest, directory, reviewState, preserve: retainedLayout, styleRoles,
@@ -767,7 +820,34 @@ export function validateDecisions(plan, { stage, board, root, round, revision, s
     !hasText(comparisonChoice) || conceptApproval.choice !== comparisonChoice)) {
     problems.push('concept approval: current revision, decision digest, comparison digest and choice must match');
   }
-  return { ok: problems.length === 0, stage, decisionsDigest, problems };
+  if (stage === 'production' && ownerReview && (!presentation || conceptApproval?.framesDigest !== presentation.framesDigest ||
+      !hasText(conceptApproval.presentationRef) || conceptApproval.presentationRef === conceptApproval.ref)) {
+    problems.push('concept approval: link the displayed four-frame comparison and the separate owner choice');
+  }
+  const extra = {};
+  if (stage === 'preview' && presentation) {
+    extra.framesDigest = presentation.framesDigest;
+    extra.message = presentation.message;
+  }
+  if (desktopReview && !problems.length && ['desktop-choice', 'production'].includes(stage)) {
+    const capture = stage === 'desktop-choice';
+    try {
+      const evidence = readDesktopChoice(capture ? desktop : conceptApproval.desktop, {
+        hermesHome, paths: presentation.paths, directory, choice: comparisonChoice, capture,
+      });
+      const presentationRef = desktopRef(evidence, evidence.presentationUid);
+      const ref = desktopRef(evidence, evidence.replyUid);
+      if (capture) {
+        extra.conceptApproval = { revision, ref, presentationRef, decisionsDigest, comparisonDigest,
+          framesDigest: presentation.framesDigest, choice: comparisonChoice, desktop: evidence };
+      } else if (conceptApproval.ref !== ref || conceptApproval.presentationRef !== presentationRef) {
+        problems.push('concept approval: references differ from the verified Desktop messages');
+      }
+    } catch (error) {
+      problems.push(`Desktop approval: ${error.code ? 'cannot read the original profile journal' : error.message}`);
+    }
+  }
+  return { ok: problems.length === 0, stage, decisionsDigest, problems, ...extra };
 }
 
 const candidateLabel = candidate => `${candidate.id} — ${candidate.label}`;
@@ -797,24 +877,6 @@ function renderQuestion({ id, question, candidates, recommendation, shortlistRea
   if (hasText(shortlistReason)) message.push(`Почему подборка короче. ${shortlistReason}`);
   message.push(`Рекомендация — ${candidateLabel(candidates.find(candidate => candidate.id === recommendation))}.`);
   return message.join('\n\n');
-}
-
-function panelQuestion({ id, question, candidates, recommendation, shortlistReason }, { round, revision }) {
-  // Desktop renders the question as plain text and choices as button labels.
-  const lines = [question, `Круг ${round}, редакция ${revision}.`];
-  if (id === 'typography') lines.push(`Текст для сравнения «${candidates[0].sample.trim()}».`);
-  for (const candidate of candidates) {
-    const preview = `Предпросмотр ${candidate.preview}`;
-    const source = isWebUrl(candidate.source) && candidate.source !== candidate.preview
-      ? `\nИсточник ${candidate.source}` : '';
-    lines.push(`${describeCandidate(id, candidate)}\n${preview}${source}`);
-  }
-  if (hasText(shortlistReason)) lines.push(`Почему подборка короче. ${shortlistReason}`);
-  const recommended = candidates.find(candidate => candidate.id === recommendation);
-  return {
-    question: lines.join('\n\n'),
-    choices: [recommended, ...candidates.filter(candidate => candidate !== recommended)].map(candidateLabel),
-  };
 }
 
 export function prepareInterview(plan, context, decisionIds, directory) {
@@ -847,13 +909,10 @@ export function prepareInterview(plan, context, decisionIds, directory) {
   checkResearchScope(plan, problems);
   if (coversMain) checkCoverage(plan, problems, decisionIds);
   if (problems.length) return { ok: false, stage: 'interview', problems };
-  const fitsPanel = decisions.every(decision => decision.candidates.length <= 3 &&
-    decision.candidates.every(candidate => !candidate.capture && isWebUrl(candidate.preview)));
-  const questions = fitsPanel ? decisions.map(decision => panelQuestion(decision, context)) : [];
   const blocks = decisions.map(decision => renderQuestion(decision, directory));
   blocks.push('Ответь в чате названием варианта по каждому вопросу или напиши, что нужно подобрать заново.');
   const comparisons = Object.fromEntries(decisions.map(decision => [decision.id, comparisonEvidence(decision, plan)]));
-  return { ok: true, stage: 'interview', comparisons, message: blocks.join('\n\n'), questions, problems };
+  return { ok: true, stage: 'interview', comparisons, message: blocks.join('\n\n'), questions: [], problems };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -861,10 +920,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [stage, path, board, root, round, revision, scope, ...args] = process.argv.slice(2);
     const plan = JSON.parse(readFileSync(path, 'utf8'));
     const context = { board, root, round: Number(round), revision, scope };
-    const [comparisonDigest, comparisonChoice] = args;
+    const [comparisonDigest, comparisonChoice, profile, sessionId] = args;
     const directory = dirname(resolve(path));
+    const home = resolve(process.env.HERMES_HOME || resolve(homedir(), '.hermes'));
+    const currentProfile = basename(dirname(home)) === 'profiles' ? basename(home) : 'default';
+    const desktop = { profile: profile ?? currentProfile, sessionId: sessionId ?? process.env.HERMES_SESSION_ID };
     const result = stage === 'interview' ? prepareInterview(plan, context, args, directory) :
-      validateDecisions(plan, { ...context, stage, comparisonDigest, comparisonChoice, directory });
+      validateDecisions(plan, { ...context, stage, comparisonDigest, comparisonChoice, directory, desktop });
     console.log(JSON.stringify(result, null, 2));
     if (!result.ok) process.exitCode = 1;
   } catch (error) {

@@ -124,9 +124,29 @@ test('final review checks frozen build, current briefs and published media', asy
   const request = { build_sha256: buildHash, reviews: [{ manifest: snapshot.manifest_path, frames: ['mobile'] }] };
   const evidence = await prepareReviewEvidence(request, [snapshot.manifest_path]);
   assert.deepEqual(evidence.mediaPaths, [snapshot.screenshots.mobile]);
+  assert.deepEqual(evidence.sourcePaths, ['PRODUCT.md', 'DESIGN.md'].map(name => join(snapshot.path, name)));
   await assert.rejects(prepareReviewEvidence(request, []), /scoped files/);
   const absentFrame = { ...request, reviews: [{ manifest: snapshot.manifest_path, frames: ['missing-accent'] }] };
   await assert.rejects(prepareReviewEvidence(absentFrame, [snapshot.manifest_path]), /Missing published review frame/);
+  const baseline = [{ path: 'baseline/profile.png', kind: 'image', content: 'selected baseline frame' },
+    { path: 'baseline/source.html', kind: 'text', content: '<main>Selected profile composition</main>' }];
+  const withInputs = inputs => prepareReviewEvidence({
+    ...request, reviews: [{ ...request.reviews[0], inputs }],
+  }, [snapshot.manifest_path]);
+  const inputs = baseline.map(({ path, kind, content }) => ({
+    path, kind, sha256: createHash('sha256').update(content).digest('hex'),
+  }));
+  await assert.rejects(withInputs(inputs), /ENOENT.*profile\.png/);
+  await mkdir(join(snapshot.path, 'baseline'));
+  await Promise.all(baseline.map(({ path, content }) => writeFile(join(snapshot.path, path), content)));
+  const completeEvidence = await withInputs(inputs);
+  assert.deepEqual(completeEvidence.mediaPaths, [...evidence.mediaPaths, join(snapshot.path, baseline[0].path)]);
+  assert.deepEqual(completeEvidence.sourcePaths, [...evidence.sourcePaths, join(snapshot.path, baseline[1].path)]);
+  await assert.rejects(withInputs([{ ...inputs[1], path: '../../approved/PRODUCT.md' }]), /inside its assigned snapshot/);
+  await symlink(product, join(snapshot.path, 'baseline/linked.md'));
+  await assert.rejects(withInputs([{ ...inputs[1], path: 'baseline/linked.md' }]), /regular file/);
+  await writeFile(join(snapshot.path, baseline[1].path), 'different source');
+  await assert.rejects(withInputs(inputs), /Review input changed.*source\.html/);
   const { tablet, ...incompleteCoverage } = coverage;
   const incomplete = await publishReviewSnapshot(join(temp, 'review'), join(temp, 'incomplete'), build, [],
     { ...qa, review_coverage: incompleteCoverage }, undefined, { brief: await readReviewBrief(briefDirectory) });

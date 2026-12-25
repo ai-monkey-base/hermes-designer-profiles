@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { ensureReviewParts } from '../qa/review-parts.mjs';
@@ -37,6 +37,7 @@ export async function prepareReviewEvidence(request, allowed) {
   assert.deepEqual([...new Set(manifestPaths)].sort(), [...allowed].sort(), 'Review manifests differ from the scoped files');
   const textPaths = [];
   const mediaPaths = [];
+  const sourcePaths = [];
   for (const item of request.reviews) {
     const { manifest, manifestBytes, reportBytes } = await verifyReviewSnapshot(item.manifest, { buildHash: request.build_sha256 });
     const directory = dirname(item.manifest);
@@ -76,6 +77,23 @@ export async function prepareReviewEvidence(request, allowed) {
       assert.ok(file?.path, `Missing published review frame: ${key}`);
       mediaPaths.push(file.path);
     }
+    for (const name of ['PRODUCT.md', 'DESIGN.md']) {
+      if (manifest.briefs?.[name]) sourcePaths.push(manifest.briefs[name].path);
+    }
+    for (const input of item.inputs ?? []) {
+      assert.ok(input && ['text', 'image'].includes(input.kind) && typeof input.path === 'string' &&
+        input.path && !isAbsolute(input.path), 'Review input needs a relative path and kind text or image');
+      assert.match(input.sha256, sha256, 'Review input needs a published SHA-256');
+      const file = resolve(directory, input.path);
+      const location = relative(directory, file);
+      assert.ok(location && location !== '..' && !location.startsWith('..' + sep) && !isAbsolute(location),
+        `Review input must be inside its assigned snapshot: ${input.path}`);
+      assert.ok(await realpath(file) === file && (await lstat(file)).isFile(),
+        `Review input must be a regular file: ${input.path}`);
+      assert.equal(createHash('sha256').update(await readFile(file)).digest('hex'), input.sha256,
+        `Review input changed: ${input.path}`);
+      (input.kind === 'image' ? mediaPaths : sourcePaths).push(file);
+    }
     for (const [file, subdir, bytes] of documents) {
       assert.equal(dirname(file), directory, 'Review document must be inside its assigned manifest directory');
       assert.equal(await realpath(file), file, 'Review document must be a regular file inside its snapshot');
@@ -84,10 +102,10 @@ export async function prepareReviewEvidence(request, allowed) {
       textPaths.push(...await ensureReviewParts(join(directory, subdir), file, bytes, request.build_sha256));
     }
   }
-  return { textPaths, mediaPaths };
+  return { textPaths, mediaPaths, sourcePaths };
 }
 
-export async function probeReviewFilesystem(command, directories, { textPaths, mediaPaths }) {
+export async function probeReviewFilesystem(command, directories, { textPaths, mediaPaths, sourcePaths = [] }) {
   const server = spawn(command, ['--read-only', '--confine-roots', ...directories], {
     stdio: ['pipe', 'pipe', 'ignore'],
     signal: AbortSignal.timeout(45_000),
@@ -115,6 +133,9 @@ export async function probeReviewFilesystem(command, directories, { textPaths, m
     for (const path of textPaths) {
       const result = await request('tools/call', { name: 'read_text_file', arguments: { path } });
       assert.ok(JSON.stringify(result).length <= 22000, `Scoped result is too large to read safely: ${basename(path)}`);
+    }
+    for (const path of new Set(sourcePaths)) {
+      await request('tools/call', { name: 'read_text_file', arguments: { path, head: 1 } });
     }
     for (const path of new Set(mediaPaths)) {
       const result = await request('tools/call', { name: 'read_media_file', arguments: { path } });
